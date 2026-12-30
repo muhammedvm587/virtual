@@ -31,7 +31,7 @@ import { college } from './college.js';
 import { mapArea } from './minimap.js';
 
 const cinematic=localStorage.getItem('campus.graphics')==='cinematic';
-const compact = !cinematic && (matchMedia('(pointer: coarse)').matches || navigator.deviceMemory <= 4);
+const compact = !cinematic;
 
 function addDaylight(scene, renderer) {
   const skyLight = new THREE.HemisphereLight(0xe4f3ff, 0xffe5d5, 1.78);
@@ -192,7 +192,7 @@ function reflectPond(renderer,scene,water){
 }
 
 async function loadCampus(progress){
-  const response=await fetch(new URL('../assets/campus.bin', import.meta.url));
+  const response=await fetch(new URL(cinematic?'../assets/campus.bin':'../assets/campus.bin'/*compact*/, import.meta.url));
   if(!response.ok)throw Error('Campus data unavailable.');
   const total=Number(response.headers.get('content-length')) || 16889502;
   let count=0;
@@ -270,7 +270,7 @@ function lightLandscape(campus){
 
 export async function createWorld(canvas,progress,notify){
   const campusData=loadCampus(progress);
-  const renderer=new THREE.WebGLRenderer({canvas, antialias:cinematic,alpha:false,powerPreference:'high-performance'});
+  const renderer=new THREE.WebGLRenderer({canvas, antialias:cinematic,alpha:true,powerPreference:'high-performance'});
   renderer.setClearColor(0xddebf2);
   const scene=new THREE.Scene();
   const gltf=await campusData;
@@ -460,6 +460,7 @@ export async function createWorld(canvas,progress,notify){
     labels.draw(camera,!cover && !overview);
     const density=scene.fog.density;
     if(camera===plan)scene.fog.density=.00125;
+    screen.project(camera);
     renderer.render(scene,camera);
     scene.fog.density=density;
     dirty=false;
@@ -540,6 +541,12 @@ function tableService(room,seats,labels,player,notify){
   }
   return (time,others)=>{
     const dt=Math.min(.15,(time-last)/1000);last=time;
+    // Skip the service queue and character rig when the cafe is empty.
+    if(!order&&!route.length&&!player.seated?.table&&!seen.size&&!others.some(o=>o.pose==='sit')){
+      waiter.position.set(home[0],.055,home[1]);waiter.rotation.y=Math.PI;
+      tag.position.set(room.position.x+home[0],1.98,room.position.z+home[1]);
+      if(Math.abs(player.x-room.position.x-home[0])>14||Math.abs(player.z-room.position.z-home[1])>14)return false;
+    }
     const seated=new Map();
     if(player.seated?.table)seated.set('me',{seat:player.seated,holding:player.chaya});
     for(const other of others){

@@ -501,7 +501,9 @@ export function addPeople(scene,register=()=>{}){
     for(const [i,{person,tag,distant,seed}] of live.entries()){
       const {x,y,z,yaw,speed}=positions[i];
       if(tag){tag.position.x=x;tag.position.z=z}
-      const close=Math.hypot(viewer.x-x,viewer.z-z)<(compact?13:25);
+      const distance=Math.hypot(viewer.x-x,viewer.z-z);
+      const close=distance<(compact?9:25);
+      if(compact&&distance>55){person.visible=distant.visible=false;continue}
       person.visible=close;distant.visible=!close;
       const model=close?person:distant;
       model.position.set(x,y+(close?0:.024*speed*Math.abs(Math.sin(t*4))),z);

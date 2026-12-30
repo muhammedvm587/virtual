@@ -1,7 +1,12 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <link rel="preload" href="assets/campus.bin" as="fetch" crossorigin>
+  <script>
+    const preload=document.createElement('link');
+    preload.rel='preload';preload.as='fetch';preload.crossOrigin='anonymous';
+    preload.href='assets/'+(localStorage.getItem('campus.graphics')==='cinematic'?'campus.bin':'campus.bin'/*compact*/);
+    document.head.append(preload);
+  </script>
   <meta charset="utf-8">
   <meta name="google-site-verification" content="5VzPCY05fOcHyMVahVHqK_AMClgLGZdGQ3jnBhnMZ8s" />
   <meta name="google-site-verification" content="_QTASR8F-fJBxpNrUetvnAjdPD89YSO5UgLtsicynMw" />

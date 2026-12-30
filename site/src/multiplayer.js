@@ -43,7 +43,10 @@ export function multiplayer(scene,rides,player,labels,notify,markDirty){
     rides.removeGuest(guest.state.id);
     labels.remove(guest.tag);discard(guest.body);guests.delete(guest.state.id);
   }
+  let fleetAt=0;
   function receive(data){
+    if(data.fleetAt && fleetAt && data.fleetAt>fleetAt)notify('Campus vehicles returned to their parking spots.',3500);
+    fleetAt=data.fleetAt||fleetAt;
     if(data.prize)window.dispatchEvent(new CustomEvent('campus-prize',{detail:data.prize}));
     const previous=id;id=data.id;lastSeen=performance.now();
     let redraw=!joined;

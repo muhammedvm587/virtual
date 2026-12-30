@@ -215,6 +215,10 @@ export async function handleStage(request, store, key) {
     if (request.method === 'POST') {
       requireAdmin(request, key);
       const command = await readCommand(request, readPart(new URL(request.url).searchParams));
+      if(command.action==='resetVehicles'){
+        if(command.confirm!=='vehicles-only'||!store.resetVehicles)throw new StageError(400,'Confirm the vehicle reset.');
+        return json({ok:true,fleetAt:await store.resetVehicles()});
+      }
       if (command.action === 'check') return json({ ok: true });
       return await update(store, command);
     }

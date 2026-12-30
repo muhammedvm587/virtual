@@ -1,3 +1,8 @@
+import {youtube,youtubeFrame} from './youtube.js';
+let monitorYT,previewYT;
+function timing(s){
+  return {stamp:s.updatedAt,playing:s.playing,seconds:s.offset+(s.playing?Math.max(0,s.now-s.updatedAt)/1000:0)};
+}
 // The admin key lives only in this module's memory while the page is unlocked.
 import { videoBytes as LIMIT, chunkBytes as CHUNK, videoLimitMessage } from './video-limits.js';
 const el = id => document.getElementById(id);
@@ -50,6 +55,7 @@ function clearVideo(video, url) {
   if (url) URL.revokeObjectURL(url);
 }
 function resetDraft() {
+  previewYT?.remove();previewYT=null;preview.hidden=false;
   validation++;
   clearTimeout(previewTimer);
   preview.onloadeddata = preview.onerror = null;
@@ -71,6 +77,7 @@ function lock(message='') {
   requestVersion++;
   screen = null;
   busy = false;
+  monitorYT?.remove();monitorYT=null;
   monitorLoad?.abort();
   monitor.onerror = monitor.onloadedmetadata = null;
   clearVideo(monitor, monitorURL);
@@ -136,6 +143,7 @@ monitor.ontimeupdate = () => {
   say('clock',duration(monitor.currentTime)+' / '+duration(monitor.duration));
 };
 async function loadMonitor(state) {
+  monitorYT?.remove();monitorYT=null;
   monitorLoad?.abort();
   const controller = monitorLoad = new AbortController();
   monitor.onerror = monitor.onloadedmetadata = null;
@@ -144,6 +152,12 @@ async function loadMonitor(state) {
   monitor.hidden = true; el('empty').hidden=false;
   say('clock'); say('monitor-error');
   if (state.kind==='idle') return;
+  const info=youtube(state.url);
+  if(info){
+    el('empty').hidden=true;
+    monitorYT=youtubeFrame(info,timing(state),msg=>say('monitor-error',msg));
+    monitor.after(monitorYT.frame);return;
+  }
   const fail = () => {
     if (!controller.signal.aborted) say('monitor-error','Unable to preview the current video. Check its link or send another video.');
   };
@@ -178,7 +192,11 @@ function show(state) {
   say('current',idle?'No video selected':state.kind==='default'?'03 Malayalam · Default':state.kind==='link'?new URL(state.url).hostname:
     (state.type==='video/webm'?'WebM':'MP4')+' upload');
   buttons();
-  if (changed) loadMonitor(state);
+  const info=youtube(state.url);
+  el('restart').hidden=!!info?.live;
+  if(info)say('current',info.live?'YouTube Live':'YouTube');
+  if(changed)loadMonitor(state);
+  else if(monitorYT)monitorYT.set(timing(state));
   else sync();
 }
 async function refresh() {
@@ -234,6 +252,7 @@ el('file').onchange=()=>{
   if (file.size>LIMIT) {say('error',videoLimitMessage);return;}
   validate({file,type});
 };
+el('live-link').onchange=()=>resetDraft();
 el('url').oninput=()=>{resetDraft();say('error');say('message');};
 el('link-form').onsubmit=event=>{
   event.preventDefault();
@@ -245,7 +264,15 @@ el('link-form').onsubmit=event=>{
     say('error','Enter a direct HTTPS video link without a username or password.');return;
   }
   if(/(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/i.test(link.hostname)) {
-    say('error','YouTube links cannot play here. Choose a direct HTTPS video file or upload one.');return;
+    const info=youtube(input);
+    if(!info){say('error','Paste a specific YouTube video or live-stream URL.');return}
+    resetDraft();
+    info.live=info.live||el('live-link').checked;
+    draft={url:'https://www.youtube.com/'+(info.live?'live/':'watch?v=')+info.id};
+    preview.hidden=true;
+    previewYT=youtubeFrame(info,{playing:true,seconds:0},msg=>{say('error',msg);draft=null;buttons()});
+    preview.after(previewYT.frame);el('preview-wrap').hidden=false;
+    say('draft',info.live?'YouTube Live preview':'YouTube preview');buttons();return;
   }
   validate({url:link.href});
 };
@@ -295,6 +322,15 @@ async function run(action) {
     if(sent===session){busy=false;progress.hidden=true;buttons();}
   }
 }
+el('fleet-reset').onclick=async()=>{
+  if(!key||busy||!confirm('Return all campus vehicles and drivers to their starting spots in every room?'))return;
+  el('fleet-reset').disabled=true;
+  try{
+    await api({action:'resetVehicles',confirm:'vehicles-only'});
+    say('fleet-status','Vehicle reset sent. Active rooms will update within a few seconds.');
+  }catch(err){say('fleet-status',errorMessage(err))}
+  finally{el('fleet-reset').disabled=false}
+};
 el('publish').onclick=()=>run('publish');
 el('playback').onclick=()=>run(screen?.playing?'pause':'play');
 el('restart').onclick=()=>run('restart');

@@ -25,11 +25,41 @@ for(const mesh of model.meshes)for(const prim of mesh.primitives){
     seen.add(id);
   }
 }
-const packed=gzipSync(raw,{level:9});
+// Compact mode creates its own tree line. Skip all unshared geometry
+// for those two dense meshes before download, parsing and GPU upload.
+const dead=new Set(),keep=new Set();
+for(const node of model.nodes){
+  if(node.mesh===undefined)continue;
+  const omit=/Landscape.*(green.boundary|verge)/i.test(node.name||'');
+  for(const p of model.meshes[node.mesh].primitives){
+    for(const i of [p.indices,...Object.values(p.attributes)]){
+      if(i!==undefined)(omit?dead:keep).add(model.accessors[i].bufferView);
+    }
+  }
+  if(omit)delete node.mesh;
+}
+for(const img of model.images)keep.add(img.bufferView);
+const binary=raw.subarray(end+8);
+for(const id of dead)if(!keep.has(id)){
+  const v=model.bufferViews[id],offset=v.byteOffset||0;
+  binary.fill(0,offset,offset+v.byteLength);
+}
+const json=Buffer.from(JSON.stringify(model));
+if(json.length>end-20)throw Error('Model header grew');
+raw.fill(32,20,end);json.copy(raw,20);
+const packed=gzipSync(raw,{level:7});
 const asset='campus-'+createHash('sha256').update(packed).digest('hex').slice(0,12)+'.bin';
 writeFileSync('public/assets/'+asset,packed);
-console.log('Published campus bytes',packed.length);
-for(const path of ['public/index.html','public/src/world.js']){
-  writeFileSync(path,readFileSync(path,'utf8').replaceAll('campus.bin',asset));
-}
+console.log('Compact campus',packed.length,'bytes',dead.size,'views skipped');
+const world='public/src/world.js',index='public/index.html';
+writeFileSync(world,readFileSync(world,'utf8').replace("campus.bin'/*compact*/",asset+"'"));
+writeFileSync(index,readFileSync(index,'utf8').replace("campus.bin'/*compact*/",asset+"'"));
 if(existsSync('map.b64'))writeFileSync('public/assets/overview.webp',Buffer.from(readFileSync('map.b64','utf8'),'base64'));
+import {build} from 'esbuild';
+import {resolve} from 'node:path';
+const bundle=await build({entryPoints:['public/src/main.js'],bundle:true,write:false,minify:true,
+  format:'esm',target:'es2022',alias:{three:resolve('public/vendor/three.module.js')}});
+const code=bundle.outputFiles[0].contents;
+const entry='src/game-'+createHash('sha256').update(code).digest('hex').slice(0,12)+'.js';
+writeFileSync('public/'+entry,code);
+writeFileSync(index,readFileSync(index,'utf8').replace('src/main.js',entry));

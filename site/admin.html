@@ -53,6 +53,10 @@
           </div>
           <p class="note">The monitor is muted. Playback controls affect everyone watching the stage on this server.</p>
           <p class="error" role="alert" id="monitor-error"></p>
+          <hr><h3>Campus vehicles</h3>
+          <p class="note">Vehicles return to their starting positions every 10 minutes. Drivers move with them. Races continue normally.</p>
+          <button type="button" class="secondary" id="fleet-reset">Reset vehicle positions</button>
+          <p id="fleet-status" role="status"></p>
         </section>
         <section class="card" aria-labelledby="source-title">
           <h2 id="source-title">Choose a video</h2>
@@ -67,10 +71,10 @@
               <input type="file" id="file" accept="video/mp4,video/webm,.mp4,.webm">
             </div>
             <form id="link-form" hidden>
-              <label for="url">Direct HTTPS video link</label>
-              <input type="url" id="url" autocomplete="off" spellcheck="false" placeholder="https://example.org/ceremony.mp4" required>
-              <p class="note">Use a public video that allows playback on other sites (CORS). YouTube and sharing pages won’t work. Visitors can see the URL.</p>
-              <button type="submit" class="secondary" id="check-link">Preview link</button>
+              <label for="url">YouTube, YouTube Live or direct video link</label>
+              <input type="url" id="url" autocomplete="off" spellcheck="false" placeholder="https://www.youtube.com/watch?v=..." required>
+              <p class="note">Use an embeddable YouTube video or live stream, or a direct HTTPS video with cross-site playback. Check the preview before publishing. Visitors can see the URL.</p>
+              <label><input type="checkbox" id="live-link"> YouTube Live (start at the live edge)</label><button type="submit" class="secondary" id="check-link">Preview link</button>
             </form>
             <div id="preview-wrap" hidden>
               <div class="row"><span>Private preview</span><button type="button" class="text" id="discard">Remove</button></div>

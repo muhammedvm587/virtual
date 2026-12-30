@@ -10,7 +10,7 @@ const subnet=new BlockList();
 subnet.addSubnet('192.168.18.0',24);
 const allows=ip=>isIPv4(ip) && subnet.check(ip);
 const files=new Set([
-  '/src/voice.js','/assets/dusk.png','/welcome.css','/src/visitors.js','/src/crowd-motion.js','/src/transport.js','/src/finish.js','/src/surfaces.js','/src/modes.js',
+  '/src/youtube.js','/src/voice.js','/assets/dusk.png','/welcome.css','/src/visitors.js','/src/crowd-motion.js','/src/transport.js','/src/finish.js','/src/surfaces.js','/src/modes.js',
   '/src/quiz.js','/src/quiz-signs.js','/src/quiz-spots.js','/quiz.css','/media/malayalam.mp4',
   '/src/college.js','/src/front-rooms.js','/src/rear-hall.js','/src/drive-rules.js',
   '/','/index.html','/style.css',

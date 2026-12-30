@@ -1,3 +1,4 @@
+import {youtube,youtubeFrame} from './youtube.js';
 import * as T from 'three';
 import { finishSetup, ceremony } from './ceremony.js';
 import { addStageItems } from './stage-items.js';
@@ -72,19 +73,52 @@ export function broadcast(scene,venue,refresh,notify){
   tex.colorSpace=T.SRGBColorSpace;
   const display=surface(scene,tex,-20.52,3.185,-51,1,1,Math.PI/2);
   display.visible=false;
+  // An alpha cutout in the WebGL depth buffer lets players and stage
+  // furniture occlude the iframe naturally. Its corners use the same camera.
+  const windowMesh=new T.Mesh(new T.PlaneGeometry(6.71,3.94),
+    new T.MeshBasicMaterial({color:0,opacity:0,blending:T.NoBlending}));
+  windowMesh.position.copy(display.position);
+  windowMesh.rotation.copy(display.rotation);
+  windowMesh.visible=false;scene.add(windowMesh);
+  let yt=null;
+  const local=new T.Matrix4().makeScale(6.71/960,-3.94/564,1).setPosition(-3.355,1.97,0);
+  const projected=new T.Matrix4(),viewport=new T.Matrix4();
+  function project(camera){
+    if(!yt)return;
+    const frame=yt.frame;
+    if(!enabled||!near||camera.position.x<=-20.52){
+      frame.style.visibility='hidden';windowMesh.visible=false;return;
+    }
+    windowMesh.visible=true;
+    frame.style.visibility='visible';
+    camera.updateMatrixWorld();windowMesh.updateMatrixWorld();
+    const w=innerWidth/2,h=innerHeight/2;
+    viewport.set(w,0,0,w, 0,-h,0,h, 0,0,1,0, 0,0,0,1);
+    projected.copy(viewport).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse)
+      .multiply(windowMesh.matrixWorld).multiply(local);
+    frame.style.transform='matrix3d('+projected.elements.join(',')+')';
+  }
+  function syncYT(){
+    yt.set({playing:state.playing&&enabled&&near,stamp:state.updatedAt,
+      seconds:state.offset+(state.playing?(Date.now()+clock-state.updatedAt)/1000:0)});
+    yt.mute(!requested||!enabled||!near);
+  }
   let activeId='',url='',lastCheck=0,busy=false,near=false,enabled=false,requested=false;
   let state=null,clock=0,failTime=0;
   function clear(){
+    yt?.remove();yt=null;windowMesh.visible=false;
     video.pause();video.removeAttribute('src');video.load();
     if(url)URL.revokeObjectURL(url);
     url='';activeId='';display.visible=false;venue.backing.visible=false;venue.idle.visible=true;refresh();
   }
   function sound(){
+    if(yt){syncYT();return requested}
     video.muted=!enabled || !near || !requested;
     if(!video.muted && state?.playing)video.play().catch(()=>{});
     return !video.muted;
   }
   function sync(){
+    if(yt){syncYT();return}
     if(!state || !activeId || !video.videoWidth)return;
     const time=state.offset+(state.playing?(Date.now()+clock-state.updatedAt)/1000:0);
     if(Number.isFinite(video.duration) && video.duration>0){
@@ -117,6 +151,15 @@ export function broadcast(scene,venue,refresh,notify){
       if(state.kind==='idle'){if(activeId)clear();return}
       if(activeId===state.id){sync();return}
       clear();
+      const info=youtube(next.url);
+      if(info){
+        activeId=next.id;
+        yt=youtubeFrame(info,{playing:next.playing&&enabled&&near,stamp:next.updatedAt,
+          seconds:next.offset+(next.playing?(next.now-next.updatedAt)/1000:0)},notify);
+        yt.frame.style.cssText='position:fixed;left:0;top:0;width:960px;height:564px;border:0;transform-origin:0 0;pointer-events:none;visibility:hidden';
+        document.getElementById('world').before(yt.frame);
+        venue.backing.visible=true;venue.idle.visible=false;syncYT();refresh();return;
+      }
       if(next.kind==='upload'){
         const chunks=[];
         for(let i=0;i<next.parts;i++){
@@ -131,6 +174,7 @@ export function broadcast(scene,venue,refresh,notify){
     finally{busy=false}
   }
   return {
+    project,
     update(x,z,playing){
       const inRange=x>=-21 && x<14 && Math.abs(z+51)<15;
       if(inRange!==near || playing!==enabled){
@@ -141,7 +185,7 @@ export function broadcast(scene,venue,refresh,notify){
       }
       if(near && enabled && !busy && Date.now()-lastCheck>4800 && Date.now()-failTime>14000)check();
       return {render:near && enabled && display.visible && !video.paused,
-        available:near && display.visible, sound:!video.muted,playing:!!state?.playing};
+        available:near && (display.visible||!!yt), sound:yt?requested:!video.muted,playing:!!state?.playing};
     },
     toggle(){requested=!requested;sound()}
   };

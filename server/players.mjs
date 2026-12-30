@@ -7,6 +7,9 @@ import { validDrive } from '../site/src/drive-rules.js';
 import { createRaces, raceVehicle } from './races.mjs';
 
 const rooms = new Map();
+let manualReset=0;
+export function resetVehicles(at=Date.now()){manualReset=Math.max(manualReset,at);return manualReset}
+const interval=600000;
 const maxPlayers = 32, lifetime = 8000, maxBytes = 16384;
 const outfits = new Set(['student', 'visitor', 'shaikh', 'usthad','ruby','jade']);
 const poses = new Set(['stand', 'walk', 'jump', 'sit', 'swim', 'ride']);
@@ -79,6 +82,21 @@ export function localPlayers(site,room="",cloud=null) {
   const fleetState = new Map(fleet.map(({ id, x, z, yaw }) =>
     [id, { id, x, z, yaw, speed: 0, owner: null, outfit: null }]));
 
+  let fleetAt=0;
+  function resetDue(now){
+    const version=manualReset+Math.floor((now-manualReset)/interval)*interval;
+    if(version<=fleetAt)return;
+    fleetAt=version;
+    for(const {id,x,z,yaw} of fleet){
+      const v=fleetState.get(id);
+      Object.assign(v,{x,z,yaw,speed:0});
+      if(!v.owner)continue;
+      for(const s of sessions.values())if(s.id===v.owner){
+        Object.assign(s.player,{x,z,yaw,speed:0});
+        s.returning=true;
+      }
+    }
+  }
   function valid(vehicle,next){
     const people=visitors(Date.now());
     for(const s of sessions.values())if(s.player && s.id!==vehicle.owner && !s.competing)people.push(s.player);
@@ -108,6 +126,8 @@ export function localPlayers(site,room="",cloud=null) {
   // No await between checking a seat, committing an owner and taking a
   // snapshot. Two simultaneous requests cannot both win the same ride.
   async function update({ token, state, leave, parked, raceAction, quizAction, quizKey, voice }) {
+    resetDue(Date.now());
+    if(sessions.get(token)?.returning)parked=null;
     if (leave) {
       remove(token, parked);
       return reply({ left: true });
@@ -148,6 +168,7 @@ export function localPlayers(site,room="",cloud=null) {
     if (player?.vehicle && player.vehicle !== state.vehicle) park(player, parked);
     const vehicle = fleetState.get(state.vehicle);
     let correction;
+    const returning=session.returning;session.returning=false;
     if (vehicle && vehicle.owner && vehicle.owner !== id) {
       // A rejected rider stays by the road. Their avatar must not appear
       // inside another driver's vehicle while they wait for the response.
@@ -157,6 +178,9 @@ export function localPlayers(site,room="",cloud=null) {
       if (!vehicle.owner) {
         vehicle.owner = id;
         Object.assign(state, { x: vehicle.x, z: vehicle.z, yaw: vehicle.yaw, speed: 0 });
+      } else if(returning){
+        Object.assign(state,{x:vehicle.x,z:vehicle.z,yaw:vehicle.yaw,speed:0});
+        correction=vehicle;
       } else if(valid(vehicle,state)){
         const { x, z, yaw, speed } = state;
         Object.assign(vehicle, { x, z, yaw, speed });
@@ -192,17 +216,19 @@ export function localPlayers(site,room="",cloud=null) {
     if(cloud?.distributed)session.at=now;
     else if (session.timer) session.timer.refresh();
     else session.timer = setTimeout(() => remove(token), lifetime).unref();
-    return reply({ id, voice:session.voice?{ids:[...sessions.values()].filter(s=>s.voice).map(s=>s.id),messages:session.inbox?.splice(0)||[]}:undefined, players: Array.from(sessions.values(), s => races.view(s.player)),
+    return reply({ id, fleetAt, voice:session.voice?{ids:[...sessions.values()].filter(s=>s.voice).map(s=>s.id),messages:session.inbox?.splice(0)||[]}:undefined, players: Array.from(sessions.values(), s => races.view(s.player)),
       vehicles: [...fleetState.values()], correction, quiz, ...event });
   }
   update.restore=data=>{
     if(!data)return;
+    fleetAt=data.fleetAt||0;
     for(const v of data.vehicles||[])if(fleetState.has(v.id))Object.assign(fleetState.get(v.id),v);
     races.restore(data.winners);
   };
-  update.saved=()=>({vehicles:[...fleetState.values()].map(({id,x,z,yaw})=>({id,x,z,yaw})),winners:races.saved()});
-  update.snapshot=()=>({sessions:[...sessions],fleet:[...fleetState],race:races.snapshot()});
+  update.saved=()=>({fleetAt,vehicles:[...fleetState.values()].map(({id,x,z,yaw})=>({id,x,z,yaw})),winners:races.saved()});
+  update.snapshot=()=>({fleetAt,sessions:[...sessions],fleet:[...fleetState],race:races.snapshot()});
   update.resume=data=>{
+    fleetAt=data.fleetAt||0;
     for(const [id,v] of data.fleet)fleetState.set(id,v);
     races.resume(data.race);
     for(const [token,s] of data.sessions){

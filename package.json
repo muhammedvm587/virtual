@@ -3,5 +3,8 @@
   "dependencies": {
     "@netlify/blobs": "^11.1.15",
     "@vercel/blob": "^3.0.1"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
   }
 }

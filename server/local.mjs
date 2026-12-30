@@ -8,7 +8,7 @@ import { pipeline } from 'node:stream/promises';
 import { execFile } from 'node:child_process';
 import { handleStage } from './stage.mjs';
 import { handleChat, localChat } from './chat.mjs';
-import { handlePlayers, localPlayers } from './players.mjs';
+import { handlePlayers, localPlayers, resetVehicles } from './players.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const host = '127.0.0.1';
@@ -132,6 +132,7 @@ export async function campusServer(directory = root, guest = null) {
   const store = await diskStore(join(directory, '.stage-data'));
   const film=join(directory,'media','malayalam.mp4');
   const info=await stat(film).catch(()=>null);
+  store.resetVehicles=resetVehicles;
   if(info?.isFile() && info.size)store.defaultScreen={id:'malayalam',kind:'default',url:defaultPath,
     playing:true,offset:0,updatedAt:startedAt};
   return createServer(async (req, res) => {
