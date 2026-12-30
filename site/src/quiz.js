@@ -68,7 +68,19 @@ export function createQuiz({request,pause,resume,active,notify}){
     nearby=available;launch.hidden=!nearby;
     if(nearby)launch.title='Quiz · '+nearby.label;
   }
+  const tasks={ride:'Drive a vehicle',swim:'Swim in the pond',tea:'Drink chaya at a table',veranda:'Find the veranda quiz',passage:'Find the centre passage quiz',gallery:'Find the lab gallery quiz'};
+  let completed=new Set(),checking=false,after=0;
+  function checkMission(id,time){
+    if(!id||completed.has(id)||busy||checking||time<after||panel.open)return;
+    checking=true;after=time+1800;
+    request({type:'mission',id}).then(data=>{
+      if(!data||data.error)return;
+      scores(data);
+      if(data.awarded)notify(tasks[id]+'  ✓  +10 coins',3500);
+    }).catch(()=>{}).finally(()=>{checking=false});
+  }
   function scores(data){
+    if(data.missions)completed=new Set(data.missions);
     if(Number.isFinite(data.coins)){
       count.textContent=String(data.coins);
       get('quiz-balance').textContent=data.coins+' coins';
@@ -183,5 +195,6 @@ export function createQuiz({request,pause,resume,active,notify}){
     if(pending)refresh();
   };
   scores({coins:0,leaders:[]});
-  return {open,refresh,update};
+  return {open,refresh,update,mission:checkMission,summary:()=> 'Bonus missions ('+completed.size+'/6) · 10 coins each — '+Object.entries(tasks).map(([id,label])=>(completed.has(id)?'✓ ':'○ ')+label).join(' · ')};
 }
+

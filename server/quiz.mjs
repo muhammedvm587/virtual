@@ -79,7 +79,29 @@ export function createQuiz(site,room='',records=null) {
       const leaders = Array.from(scores.values(), record =>
         ({name: record.name, coins: balance(record)}));
       leaders.sort((a,b) => b.coins - a.coins || a.name.localeCompare(b.name));
-      return {coins: balance(scores.get(player)), leaders, ...fields};
+      return {coins: balance(scores.get(player)), missions:[...(scores.get(player)?.awarded||[])].filter(id=>id.startsWith('mission-')).map(id=>id.slice(8)), leaders, ...fields};
+    }
+    if(action?.type==='mission'){
+      const valid={
+        ride:state?.pose==='ride' && state.vehicle && Math.abs(state.speed)>1,
+        swim:state?.pose==='swim',
+        tea:state?.pose==='sit' && state.chaya && state.sipping && state.x>14 && state.x<28 && state.z>-14 && state.z< -8,
+        gallery:nearSpot({x:state.x,z:state.z,floor:state.y})?.id===45,
+        veranda:nearSpot({x:state.x,z:state.z,floor:state.y})?.id===43,
+        passage:nearSpot({x:state.x,z:state.z,floor:state.y})?.id===44
+      };
+      const id='mission-'+action.id;
+      if(!Object.hasOwn(valid,action.id)||!valid[action.id])return reply({error:'Mission condition not met.'});
+      const prior=scores.get(player);
+      if(prior?.awarded.has(id))return reply({awarded:0});
+      const next=new Map(scores);
+      next.set(player,{name:state.name,awarded:new Set(prior?.awarded).add(id),missed:new Set(prior?.missed)});
+      try{
+        if(records)records.splice(0,records.length,...Array.from(next,([k,r])=>[k,r.name,[...r.awarded],[...r.missed]]));
+        else if(!memory)saveScores(folder,file,next);
+      }catch{return reply({error:'Mission could not be saved.'})}
+      scores=next;
+      return reply({awarded:reward,recorded:true});
     }
     if (action?.type === 'scores') return reply();
     if (action?.type !== 'open' && action?.type !== 'answer') {

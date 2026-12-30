@@ -224,6 +224,7 @@ function destinations(){
   if(active())pause();
   get('quest').textContent=received.size===3?'Mission complete. You found all three places.':
     'Find the library, computer lab and auditorium. You have found '+received.size+' of 3.';
+  get('quest').textContent+=' '+quiz.summary();
   const grid=get('destinations');grid.replaceChildren();
   places.forEach(([label],i)=>{
     const id=i+1,b=document.createElement('button'),n=document.createElement('span');
@@ -275,7 +276,10 @@ function tick(){
   if(!active())return;
   advance();
   races.paint();
-  quiz.update(station());
+  const spot=station();
+  quiz.update(spot);
+  if(!races.competing&&!world.overview)quiz.mission(player.sipping&&player.seated?.table?'tea':player.swimming?'swim':
+    Math.abs(world.rides.active?.speed||0)>1?'ride':({43:'veranda',44:'passage',45:'gallery'})[spot?.id],last);
   paintMap(player,world.network.positions(),world.rides.vehicles);
   speedometer(world.rides.active);
   if(changing && !world.overview){
