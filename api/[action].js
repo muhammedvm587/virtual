@@ -1,8 +1,8 @@
-import {enabled,sharedChat,sharedPlayers,liveStage,triggerReset,checkReset} from '../server/shared.mjs';
+import {enabled,grade,sharedChat,sharedPlayers,liveStage,triggerReset,checkReset} from '../server/shared.mjs';
 import {localPlayers,handlePlayers} from '../server/players.mjs';
 import {localChat,handleChat} from '../server/chat.mjs';
 import {handleStage} from '../server/stage.mjs';
-import {grade,commit,read} from '../server/storage.mjs';
+import {commit,read} from '../server/storage.mjs';
 const rooms=new Map();
 
 export default async function handler(req,res){

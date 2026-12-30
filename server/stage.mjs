@@ -160,7 +160,7 @@ function control(previous, command) {
       if (screen.kind === 'idle') throw new StageError(409, 'Choose a video first.');
       const elapsed = screen.playing ? Math.max(0, now - screen.updatedAt) / 1000 : 0;
       const offset = command.action === 'restart' ? 0 : screen.offset + elapsed;
-      return { ...previous, screen: { ...screen, offset, playing: command.action !== 'pause', updatedAt: now } };
+      return { ...previous, screen: { ...screen, restart:command.action==='restart'?now:screen.restart, offset, playing: command.action !== 'pause', updatedAt: now } };
     }
     default: throw new StageError(400, 'Unknown screen command.');
   }

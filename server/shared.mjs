@@ -1,11 +1,12 @@
+import {createQuiz} from './quiz.mjs';
 import {randomUUID} from 'node:crypto';
 import {localPlayers,handlePlayers,resetVehicles} from './players.mjs';
-import {grade,read,stageStore} from './storage.mjs';
+import {grade as blobGrade,read,stageStore,legacyWallet} from './storage.mjs';
 const url=process.env.KV_REST_API_URL||process.env.UPSTASH_REDIS_REST_URL;
 const token=process.env.KV_REST_API_TOKEN||process.env.UPSTASH_REDIS_REST_TOKEN;
 export const enabled=!!(url&&token);
 async function command(...args){
- const res=await fetch(url,{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify(args),signal:AbortSignal.timeout(2400)});
+ const res=await fetch(url,{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify(args),signal:AbortSignal.timeout(String(args[1]).startsWith('media:')?30000:2400)});
  const data=await res.json();
  if(!res.ok||data.error)throw Error('Room storage unavailable');
  return data.result;
@@ -39,6 +40,45 @@ function permanent(key){
    }
  };
 }
+// Legacy wallet rows are immutable inputs. Purchases and wins live in the
+// awarded set. Never grant another try for a question previously missed.
+export function reconcile(original,pending){
+ const rows=new Map(original.map(([id,name,won,lost=[]])=>[id,[id,name,new Set(won),new Set(lost)]]));
+ for(const [id,name,won,lost=[]] of pending){
+   if(!rows.has(id))rows.set(id,[id,name,new Set(),new Set()]);
+   const row=rows.get(id);
+   for(const k of won)if(!row[3].has(k))row[2].add(k);
+   for(const k of lost)if(!row[2].has(k))row[3].add(k);
+ }
+ return [...rows.values()].map(([id,name,won,lost])=>[id,name,[...won],[...lost]]);
+}
+export async function grade(input,room){
+ if(!enabled)return blobGrade(input,room);
+ const scope=room.startsWith('solo-')?'solo':room||'public';
+ const store=permanent('campus:wallet:v1:'+scope);
+ try{
+  for(let i=0;i<6;i++){
+    const old=await store.load();
+    let ledger=old?.data??{verified:false,rows:[],retry:0};
+    let changed=false;
+    if(!ledger.verified && Date.now()>=ledger.retry){
+      try{
+        const original=await legacyWallet('quiz/'+scope+'.json');
+        ledger={verified:true,rows:reconcile(original,ledger.rows)};
+      }catch{
+        ledger.retry=Date.now()+120000;
+      }
+      changed=true;
+    }
+    const pending=!ledger.verified;
+    if(pending && input.action?.type==='buy')return {error:'Purchases are paused until the original balance is verified.'};
+    const result=createQuiz('site',room,ledger.rows)(input);
+    if((changed||result.recorded)&&!await store.commit(ledger,old?.etag))continue;
+    return {...result,pending};
+  }
+ }catch{return {error:'Could not access the wallet. Try again shortly.'}}
+ return {error:'Wallet busy. Try again.'};
+}
 const manifest=permanent('campus:stage:v1');
 export const liveStage=enabled?{
  ...stageStore,
@@ -50,7 +90,22 @@ export const liveStage=enabled?{
    await manifest.commit(previous.data);
    return manifest.load();
  },
- commit:manifest.commit
+ // New uploads use the shared private store. Unpublished parts expire.
+ async put(key,bytes){
+   const value=Buffer.from(bytes).toString('base64');
+   if(await command('SET','media:'+key,value,'EX',7200)!=='OK')throw Error('Upload failed');
+ },
+ async get(key){
+   const data=await command('GET','media:'+key);
+   return data?Buffer.from(data,'base64'):stageStore.get(key);
+ },
+ async remove(key){await command('DEL','media:'+key)},
+ async commit(next,etag){
+   if(next.screen?.kind==='upload' && !next.draft && next.keys?.length){
+     for(const key of next.keys)await command('PERSIST','media:'+key);
+   }
+   return manifest.commit(next,etag);
+ }
 }:stageStore;
 export const sharedChat=code=>record('chat:'+code,900);
 export async function sharedPlayers(request,code,path){

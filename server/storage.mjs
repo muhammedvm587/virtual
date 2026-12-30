@@ -1,4 +1,4 @@
-import {get,put,del} from '@vercel/blob';
+import {get,put,del,list} from '@vercel/blob';
 import {createQuiz} from './quiz.mjs';
 const options={access:'private',storeId:process.env.BLOB_STORE_ID};
 const epoch=Date.UTC(2026,0,1);
@@ -40,4 +40,19 @@ export async function grade(input,room){
    if(!answer.recorded||await commit(key,records,old?.etag))return answer;
  }
  return {error:'Scores are busy. Try again.'};
+}
+
+// A successful empty listing can distinguish a brand new room from an
+// unreadable existing file. A failed listing is never evidence of absence.
+export async function legacyWallet(key){
+ let value;
+ try{value=await read(key)}
+ catch(e){
+   const files=await list({storeId:options.storeId,prefix:key,limit:1});
+   if(files.blobs.length||files.hasMore)throw e;
+   return [];
+ }
+ if(!value)return [];
+ if(!Array.isArray(value.data))throw Error('Invalid wallet snapshot');
+ return value.data;
 }

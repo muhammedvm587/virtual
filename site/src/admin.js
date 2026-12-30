@@ -1,7 +1,7 @@
 import {youtube,youtubeFrame} from './youtube.js';
 let monitorYT,previewYT;
 function timing(s){
-  return {stamp:s.updatedAt,playing:s.playing,seconds:s.offset+(s.playing?Math.max(0,s.now-s.updatedAt)/1000:0)};
+  return {stamp:s.updatedAt,playing:s.playing,seconds:0,restart:s.restart};
 }
 // The admin key lives only in this module's memory while the page is unlocked.
 import { videoBytes as LIMIT, chunkBytes as CHUNK, videoLimitMessage } from './video-limits.js';
@@ -253,7 +253,7 @@ el('file').onchange=()=>{
   validate({file,type});
 };
 el('live-link').onchange=()=>resetDraft();
-el('url').oninput=()=>{resetDraft();say('error');say('message');};
+el('url').oninput=()=>{el('live-link').checked=!!youtube(el('url').value.trim())?.live;resetDraft();say('error');say('message');};
 el('link-form').onsubmit=event=>{
   event.preventDefault();
   resetDraft(); say('message');say('error');
@@ -267,7 +267,7 @@ el('link-form').onsubmit=event=>{
     const info=youtube(input);
     if(!info){say('error','Paste a specific YouTube video or live-stream URL.');return}
     resetDraft();
-    info.live=info.live||el('live-link').checked;
+    info.live=el('live-link').checked;
     draft={url:'https://www.youtube.com/'+(info.live?'live/':'watch?v=')+info.id};
     preview.hidden=true;
     previewYT=youtubeFrame(info,{playing:true,seconds:0},msg=>{say('error',msg);draft=null;buttons()});

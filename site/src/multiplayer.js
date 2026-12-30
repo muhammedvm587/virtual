@@ -113,7 +113,7 @@ export function multiplayer(scene,rides,player,labels,notify,markDirty){
     const pending=claiming,drop=parked,command=raceAction,sent=performance.now();
     const attempt=quizAction,signal=voice.state();
     try{
-      const response=await fetch(endpoint('players'),{method:'POST',cache:'no-store',signal:AbortSignal.timeout(3500),
+      const response=await fetch(endpoint('players'),{method:'POST',cache:'no-store',signal:AbortSignal.timeout(attempt?14000:5000),
         headers:{'Content-Type':'application/json'},body:JSON.stringify({token,name,outfit,voice:signal,...makeState(),parked:drop,raceAction:command?.body,
           quizKey,quizAction:attempt?.body})});
       if(!response.ok){

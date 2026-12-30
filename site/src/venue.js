@@ -73,13 +73,9 @@ export function broadcast(scene,venue,refresh,notify){
   tex.colorSpace=T.SRGBColorSpace;
   const display=surface(scene,tex,-20.52,3.185,-51,1,1,Math.PI/2);
   display.visible=false;
-  // An alpha cutout in the WebGL depth buffer lets players and stage
-  // furniture occlude the iframe naturally. Its corners use the same camera.
-  const windowMesh=new T.Mesh(new T.PlaneGeometry(6.71,3.94),
-    new T.MeshBasicMaterial({color:0,opacity:0,blending:T.NoBlending}));
-  windowMesh.position.copy(display.position);
-  windowMesh.rotation.copy(display.rotation);
-  windowMesh.visible=false;scene.add(windowMesh);
+  // Project the real YouTube frame on top of the canvas. Opaque WebGL
+  // compositors and mobile browsers cannot reliably expose a frame behind it.
+  const windowMesh=display;
   let yt=null;
   const local=new T.Matrix4().makeScale(6.71/960,-3.94/564,1).setPosition(-3.355,1.97,0);
   const projected=new T.Matrix4(),viewport=new T.Matrix4();
@@ -87,26 +83,28 @@ export function broadcast(scene,venue,refresh,notify){
     if(!yt)return;
     const frame=yt.frame;
     if(!enabled||!near||camera.position.x<=-20.52){
-      frame.style.visibility='hidden';windowMesh.visible=false;return;
+      frame.style.visibility='hidden';return;
     }
-    windowMesh.visible=true;
+    
     frame.style.visibility='visible';
     camera.updateMatrixWorld();windowMesh.updateMatrixWorld();
     const w=innerWidth/2,h=innerHeight/2;
     viewport.set(w,0,0,w, 0,-h,0,h, 0,0,1,0, 0,0,0,1);
     projected.copy(viewport).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse)
       .multiply(windowMesh.matrixWorld).multiply(local);
+    const e=projected.elements;
+    if(e[15]+Math.max(0,e[3]*960)+Math.max(0,e[7]*564)<.05){frame.style.visibility='hidden';return}
     frame.style.transform='matrix3d('+projected.elements.join(',')+')';
   }
   function syncYT(){
     yt.set({playing:state.playing&&enabled&&near,stamp:state.updatedAt,
-      seconds:state.offset+(state.playing?(Date.now()+clock-state.updatedAt)/1000:0)});
+      seconds:0,restart:state.restart});
     yt.mute(!requested||!enabled||!near);
   }
   let activeId='',url='',lastCheck=0,busy=false,near=false,enabled=false,requested=false;
-  let state=null,clock=0,failTime=0;
+  let state=null,failTime=0;
   function clear(){
-    yt?.remove();yt=null;windowMesh.visible=false;
+    yt?.remove();yt=null;
     video.pause();video.removeAttribute('src');video.load();
     if(url)URL.revokeObjectURL(url);
     url='';activeId='';display.visible=false;venue.backing.visible=false;venue.idle.visible=true;refresh();
@@ -120,34 +118,33 @@ export function broadcast(scene,venue,refresh,notify){
   function sync(){
     if(yt){syncYT();return}
     if(!state || !activeId || !video.videoWidth)return;
-    const time=state.offset+(state.playing?(Date.now()+clock-state.updatedAt)/1000:0);
-    if(Number.isFinite(video.duration) && video.duration>0){
-      const target=Math.max(0,time)%video.duration;
-      if(Math.abs(target-video.currentTime)>(state.playing?.9:.05)) video.currentTime=target;
-    }
     if(state.playing && near && enabled){
       if(video.paused)video.play().catch(()=>{requested=false;sound();video.play().catch(()=>{});});
     }else video.pause();
     sound();refresh();
   }
   video.onloadeddata=()=>{
+    if(yt||!activeId)return;
     const ar=video.videoWidth/video.videoHeight;
     display.scale.set(Math.min(6.71,3.94*ar),Math.min(3.94,6.71/ar),1);
     display.visible=venue.backing.visible=true;venue.idle.visible=false;sync();
   };
   video.onseeked=refresh;
   video.onerror=()=>{
-    if(!activeId)return;
+    if(!activeId||yt)return;
     notify('The screen video could not play. Check the file format or link permissions.');
     failTime=Date.now();clear();
   };
   async function check(){
     busy=true;lastCheck=Date.now();
     try{
-      const response=await fetch('/api/stage',{cache:'no-store',signal:AbortSignal.timeout(10000)});
+      const response=await fetch('/api/stage',{cache:'no-store',signal:AbortSignal.timeout(30000)});
+      if(!near)return;
       if(!response.ok)throw Error();
       const next=await response.json();
-      clock=next.now-Date.now();state=next;
+      const restarted=next.restart && next.restart!==state?.restart;
+      state=next;
+      if(restarted&&activeId===next.id&&!yt&&video.readyState)video.currentTime=0;
       if(state.kind==='idle'){if(activeId)clear();return}
       if(activeId===state.id){sync();return}
       clear();
@@ -155,9 +152,9 @@ export function broadcast(scene,venue,refresh,notify){
       if(info){
         activeId=next.id;
         yt=youtubeFrame(info,{playing:next.playing&&enabled&&near,stamp:next.updatedAt,
-          seconds:next.offset+(next.playing?(next.now-next.updatedAt)/1000:0)},notify);
+          seconds:0,restart:next.restart},notify);
         yt.frame.style.cssText='position:fixed;left:0;top:0;width:960px;height:564px;border:0;transform-origin:0 0;pointer-events:none;visibility:hidden';
-        document.getElementById('world').before(yt.frame);
+        document.getElementById('world').after(yt.frame);
         venue.backing.visible=true;venue.idle.visible=false;syncYT();refresh();return;
       }
       if(next.kind==='upload'){
@@ -170,7 +167,10 @@ export function broadcast(scene,venue,refresh,notify){
       }
       activeId=next.id;
       video.src=url || next.url;video.load();
-    }catch{failTime=Date.now();notify('Stage connection interrupted. Retrying shortly.');}
+    }catch(error){
+      console.warn('Stage playback',error.name,error.message);
+      failTime=Date.now();if(!activeId)notify('Connecting to the stage…');
+    }
     finally{busy=false}
   }
   return {
@@ -180,13 +180,14 @@ export function broadcast(scene,venue,refresh,notify){
       if(inRange!==near || playing!==enabled){
         near=inRange;enabled=playing;
         if(!near || !playing){video.pause();requested=false;}
-        else {lastCheck=0;sync()}
+        if(near&&playing){lastCheck=0;sync()}
         sound();
       }
-      if(near && enabled && !busy && Date.now()-lastCheck>4800 && Date.now()-failTime>14000)check();
+      if(!near&&activeId)clear();
+      if(near && enabled && !busy && Date.now()-lastCheck>4800 && Date.now()-failTime>3500)check();
       return {render:near && enabled && display.visible && !video.paused,
         available:near && (display.visible||!!yt), sound:yt?requested:!video.muted,playing:!!state?.playing};
     },
-    toggle(){requested=!requested;sound()}
+    toggle(){requested=!requested;sound();yt?.resume()}
   };
 }

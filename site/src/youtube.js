@@ -25,14 +25,14 @@ export function youtubeFrame(info,initial,problem){
     query.set('start',Math.max(0,Math.floor(initial.seconds||0)));
   }
   frame.src=host+'/embed/'+info.id+'?'+query;
-  let desired=initial,ready=false,lastStamp,muted=true,timer;
+  let desired=initial,ready=false,lastRestart=initial.restart,muted=true,timer;
   const send=data=>frame.contentWindow?.postMessage(JSON.stringify(data),host);
   const call=(func,...args)=>send({event:'command',func,args});
   function apply(){
     if(!ready)return;
-    if(!info.live && desired.stamp!==lastStamp){
+    if(!info.live && desired.restart!==lastRestart){
       call('seekTo',Math.max(0,desired.seconds||0),true);
-      lastStamp=desired.stamp;
+      lastRestart=desired.restart;
     }
     call(muted?'mute':'unMute');
     call(desired.playing?'playVideo':'pauseVideo');
@@ -56,6 +56,6 @@ export function youtubeFrame(info,initial,problem){
   return {frame,set(next){
     const changed=desired.playing!==next.playing||desired.stamp!==next.stamp;
     desired=next;if(changed)apply();
-  },mute(value){if(muted!==value){muted=value;call(value?'mute':'unMute')}},
+  },resume(){if(desired.playing)call('playVideo')},mute(value){if(muted!==value){muted=value;call(value?'mute':'unMute')}},
   remove(){frame.onload=null;clearInterval(timer);window.removeEventListener('message',message);frame.remove()}};
 }

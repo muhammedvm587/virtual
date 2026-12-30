@@ -270,7 +270,7 @@ function lightLandscape(campus){
 
 export async function createWorld(canvas,progress,notify){
   const campusData=loadCampus(progress);
-  const renderer=new THREE.WebGLRenderer({canvas, antialias:cinematic,alpha:true,powerPreference:'high-performance'});
+  const renderer=new THREE.WebGLRenderer({canvas, antialias:cinematic,alpha:false,powerPreference:'high-performance'});
   renderer.setClearColor(0xddebf2);
   const scene=new THREE.Scene();
   const gltf=await campusData;

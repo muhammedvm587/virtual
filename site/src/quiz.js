@@ -129,7 +129,7 @@ export function createQuiz({request,pause,resume,active,notify,wear}){
       const price=data.catalog[id],has=owned.has(id);
       row.append(element('strong',label),button);
       button.textContent=has?(dress?'Wear':'Owned'):'Buy · '+price;
-      button.disabled=has?!dress:data.coins<price;
+      button.disabled=has?!dress:data.pending||data.coins<price;
       button.onclick=()=>{
         if(busy)return;
         if(has){wear(id);panel.close();return}
@@ -146,8 +146,12 @@ export function createQuiz({request,pause,resume,active,notify,wear}){
     if(data.owned && data.catalog)shop(data);
     if(data.missions)completed=new Set(data.missions);
     if(Number.isFinite(data.coins)){
-      count.textContent=String(data.coins);
-      get('quiz-balance').textContent=data.coins+' coins';
+      count.textContent=data.pending?'+'+data.coins:String(data.coins);
+      get('quiz-balance').textContent=data.coins+(data.pending?' pending coins':' coins');
+      const note=get('wallet-note')||element('p');
+      note.id='wallet-note';note.hidden=!data.pending;
+      note.textContent='Earlier coins and purchases are awaiting verification. New progress is saved separately. Spending is paused.';
+      if(!note.isConnected)body.before(note);
       wallet.setAttribute('aria-label',data.coins+' quiz coins. Open missions, shop and leaderboard');
     }
     if(!Array.isArray(data.leaders))return;
