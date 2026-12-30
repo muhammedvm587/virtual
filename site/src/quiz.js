@@ -11,7 +11,7 @@ export function createQuiz({request,pause,resume,active,notify,wear}){
   const wallet=element('button'),badge=element('span'),count=element('span','0');
   badge.className='quiz-coin';badge.setAttribute('aria-hidden','true');
   count.id='coin-count';wallet.id='coins';wallet.title='Shop and leaderboard';
-  wallet.append(badge,count,element('span','Shop'));
+  wallet.append(badge,count,element('span','Missions & Shop'));
   const strip=element('div');strip.id='quiz-strip';
   mission.before(strip);strip.append(mission,wallet);
   const launch=element('button');
@@ -47,7 +47,8 @@ export function createQuiz({request,pause,resume,active,notify,wear}){
         </div>
       </section>
       <section id="quiz-board">
-        <div id="campus-shop"></div><strong>Leaderboard · lifetime coins</strong>
+        <div id="elite-tabs"><button id="elite-tab">Missions</button><button id="store-tab">Shop</button></div>
+        <div id="elite-list"></div><div id="campus-shop" hidden></div><strong>Leaderboard · lifetime coins</strong>
         <ol id="quiz-leaders"></ol>
         <p id="quiz-empty">No scores yet.</p>
         <button id="quiz-refresh">Refresh scores</button>
@@ -85,6 +86,40 @@ export function createQuiz({request,pause,resume,active,notify,wear}){
     scores(detail);
     notify('Race won! +30 coins',5000);
   });
+  const listTasks=get('elite-list');
+  function tab(store){
+    get('campus-shop').hidden=!store;listTasks.hidden=store;
+    get('elite-tab').setAttribute('aria-pressed',String(!store));
+    get('store-tab').setAttribute('aria-pressed',String(store));
+    status.textContent='';
+  }
+  get('elite-tab').onclick=()=>tab(false);
+  get('store-tab').onclick=()=>tab(true);
+  function renderTasks(tasks){
+    const available=tasks.filter(t=>!t.paid&&t.value===t.target).length;
+    wallet.title=available?available+' mission rewards ready':'Missions, shop and leaderboard';
+    wallet.lastElementChild.textContent=available?'Claim ('+available+')':'Missions & Shop';
+    listTasks.replaceChildren(element('p',tasks.filter(t=>t.paid).length+' / '+tasks.length+' claimed · '+tasks.reduce((n,t)=>n+(t.paid?0:t.prize),0)+' coins remaining'));
+    for(const t of tasks){
+      const row=element('article'),top=element('div'),btn=element('button');
+      const ready=t.value>=t.target;
+      btn.textContent=t.paid?'Claimed':(ready?'Claim +':'+')+t.prize;
+      btn.disabled=t.paid||!ready;
+      btn.onclick=()=>{
+        if(busy)return;
+        load({type:'claim',id:t.id},result=>{
+          const note=result.awarded?t.title+' · +'+result.awarded+' coins':'Already claimed';
+          listTasks.firstElementChild.textContent=note;panel.scrollTop=0;
+        });
+      };
+      top.append(element('strong',t.title),btn);
+      const bar=element('progress');bar.max=t.target;bar.value=t.value;bar.setAttribute('aria-label',t.title);
+      row.append(top,element('p',t.goal+' · '+t.value+'/'+t.target),bar);
+      if(t.detail)row.append(element('small',t.detail));
+      listTasks.append(row);
+    }
+    listTasks.append(element('p','Race goals require other players. Earlier wins count toward On the podium. Sport totals start with this update.'));
+  }
   function shop(data){
     owned=new Set(data.owned);
     const list=get('campus-shop');
@@ -107,12 +142,13 @@ export function createQuiz({request,pause,resume,active,notify,wear}){
     }
   }
   function scores(data){
+    if(data.challenges)renderTasks(data.challenges);
     if(data.owned && data.catalog)shop(data);
     if(data.missions)completed=new Set(data.missions);
     if(Number.isFinite(data.coins)){
       count.textContent=String(data.coins);
       get('quiz-balance').textContent=data.coins+' coins';
-      wallet.setAttribute('aria-label',data.coins+' quiz coins. Open shop and leaderboard');
+      wallet.setAttribute('aria-label',data.coins+' quiz coins. Open missions, shop and leaderboard');
     }
     if(!Array.isArray(data.leaders))return;
     leaders.replaceChildren();
@@ -206,9 +242,9 @@ export function createQuiz({request,pause,resume,active,notify,wear}){
   };
   function open(spot){
     if(!active() || app.classList.contains('competing') || document.querySelector('dialog[open]'))return;
-    station=spot||null;
+    station=spot||null;tab(false);
     panel.classList.toggle('scores-only',!station);
-    title.textContent=station?.label||'Campus shop';
+    title.textContent=station?.label||'Missions & shop';
     pause();
     panel.showModal();panel.scrollTop=0;
     return loadStation();

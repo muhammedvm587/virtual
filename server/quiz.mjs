@@ -76,21 +76,50 @@ export function createQuiz(site,room='',records=null) {
     const player = createHash('sha256').update(key).digest('hex');
     const catalog={ruby:30,jade:40,comet:60,aurora:90};
     const owned=r=>Object.keys(catalog).filter(k=>r?.awarded.has('buy:'+k));
-    const earned=r=>Array.from(r?.awarded||[]).reduce((n,k)=>n+(k.startsWith('win:')?30:k.startsWith('buy:')?0:reward),0);
+    const challenges=[
+      ['explorer','Campus circuit','Complete all six starter missions',6,100],
+      ['scholar','Scholar','Get 20 quiz answers right',20,150],
+      ['finals','Final exams','Get at least 8 right at each quiz station',3,250],
+      ['podium','On the podium','Win five multiplayer races',5,200],
+      ['triple','Triple crown','Win a car, bike and swimming race',3,350],
+      ['elite','Elite league','Win five races in each of the three sports',15,750],
+      ['legend','Campus legend','Complete the six goals above',6,1200]
+    ];
+    function progress(record){
+      const ids=record?.awarded||new Set();
+      const wins=[...ids].filter(k=>k.startsWith('win:'));
+      const sports=['car','bike','swim'].map(kind=>wins.filter(k=>k.startsWith('win:'+kind+':')).length);
+      const solved=[...bank.values()].filter(q=>ids.has(q.id));
+      const stations=[43,44,45].map(n=>solved.filter(q=>q.station===n).length);
+      const counts=[['ride','swim','tea','gallery','passage','veranda'].filter(k=>ids.has('mission-'+k)).length,
+        solved.length,stations.filter(n=>n>=8).length,wins.length,sports.filter(n=>n>0).length,
+        sports.reduce((total,n)=>total+Math.min(5,n),0)];
+      counts.push(counts.filter((n,i)=>n>=challenges[i][3]).length);
+      return challenges.map(([id,title,goal,target,prize],i)=>({
+        id,title,goal,target,prize,value:Math.min(target,counts[i]),paid:ids.has('bonus:'+id),
+        detail:i===2?'Veranda / Passage / Gallery - '+stations.join(' / '):
+          i===4||i===5?'Car / Bike / Swim - '+sports.join(' / '):''
+      }));
+    }
+    const prizes=new Map(challenges.map(([id,,, ,amount])=>['bonus:'+id,amount]));
+    const earned=r=>Array.from(r?.awarded||[]).reduce((n,k)=>n+(prizes.get(k)??(k.startsWith('win:')?30:k.startsWith('buy:')?0:reward)),0);
     const balance=r=>earned(r)-owned(r).reduce((n,k)=>n+catalog[k],0);
     function reply(fields = {}) {
       const leaders = Array.from(scores.values(), record =>
         ({name: record.name, coins: earned(record)}));
       leaders.sort((a,b) => b.coins - a.coins || a.name.localeCompare(b.name));
-      return {catalog,owned:owned(scores.get(player)),coins: balance(scores.get(player)), missions:[...(scores.get(player)?.awarded||[])].filter(id=>id.startsWith('mission-')).map(id=>id.slice(8)), leaders, ...fields};
+      return {challenges:progress(scores.get(player)),catalog,owned:owned(scores.get(player)),coins: balance(scores.get(player)), missions:[...(scores.get(player)?.awarded||[])].filter(id=>id.startsWith('mission-')).map(id=>id.slice(8)), leaders, ...fields};
     }
-    if(victory || action?.type==='buy'){
+    const claiming=action?.type==='claim';
+    if(victory || claiming || action?.type==='buy'){
       const prior=scores.get(player);
       const item=action?.id;
-      if(!victory && !Object.hasOwn(catalog,item))return reply({error:'Unknown item.'});
-      const entry=victory?'win:'+victory:'buy:'+item;
+      const task=claiming && progress(prior).find(t=>t.id===item);
+      if(claiming && (!task||task.value<task.target))return reply({error:'Complete the mission first.'});
+      if(!victory && !claiming && !Object.hasOwn(catalog,item))return reply({error:'Unknown item.'});
+      const entry=victory?'win:'+victory:claiming?'bonus:'+item:'buy:'+item;
       if(prior?.awarded.has(entry))return reply({awarded:0});
-      if(!victory && balance(prior)<catalog[item])return reply({error:'Collect more coins to unlock this item.'});
+      if(!victory && !claiming && balance(prior)<catalog[item])return reply({error:'Collect more coins to unlock this item.'});
       const next=new Map(scores);
       next.set(player,{name:state.name,awarded:new Set(prior?.awarded).add(entry),missed:new Set(prior?.missed)});
       try{
@@ -98,7 +127,7 @@ export function createQuiz(site,room='',records=null) {
         else if(!memory)saveScores(folder,file,next);
       }catch{return reply({error:'Wallet could not be saved.'})}
       scores=next;
-      return reply({awarded:victory?30:0,recorded:true});
+      return reply({awarded:victory?30:claiming?task.prize:0,recorded:true});
     }
     if(action?.type==='mission'){
       const valid={

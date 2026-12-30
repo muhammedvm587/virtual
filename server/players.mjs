@@ -133,7 +133,7 @@ export function localPlayers(site,room="",cloud=null) {
     // Pay only on a later poll, once the winning room snapshot has committed.
     const win=event.winners.find(w=>w.winnerId===id && w.id===event.race?.id);
     const payout=session.pendingWin;
-    if(win && session.lastWin!==win.id){session.pendingWin=win.id;session.lastWin=win.id}
+    if(win && session.lastWin!==win.id){session.pendingWin=win.kind+":"+win.id;session.lastWin=win.id}
     const competing = races.has(id);
     if (competing || session.competing || raceVehicle(state.vehicle)) {
       // Preserve the last valid pedestrian position. Race controls cannot
