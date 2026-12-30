@@ -57,14 +57,14 @@ function saveScores(folder, file, scores) {
 
 // Called synchronously from the single shared campus room. Only the server
 // grades answers and derives balances from the set of awarded question IDs.
-export function createQuiz(site,room='') {
+export function createQuiz(site,room='',records=null) {
   const memory = process.env.CAMPUS_TEST_QUIZ === '1';
   const folder = resolve(site, '..', '.quiz-data',room);
   const file = resolve(folder, 'scores.json');
   let bank, scores;
   try {
     bank = loadBank();
-    scores = memory ? new Map() : loadScores(file);
+    scores = records ? new Map(records.map(([k,name,ids])=>[k,{name,awarded:new Set(ids)}])) : memory ? new Map() : loadScores(file);
   } catch {
     // Never replace an unreadable score file with an empty one.
     return () => ({coins: 0, leaders: [], error: 'Quiz unavailable. Check the questions and scores on the host PC.'});
@@ -109,7 +109,8 @@ export function createQuiz(site,room='') {
       const next = new Map(scores);
       next.set(player, {name: state.name, awarded: new Set(previous?.awarded).add(id)});
       try {
-        if (!memory) saveScores(folder, file, next);
+        if(records)records.splice(0,records.length,...Array.from(next,([k,r])=>[k,r.name,[...r.awarded]]));
+        else if (!memory) saveScores(folder, file, next);
       } catch {
         return reply({questions: questions(), error: 'Coins could not be saved. Please try again.'});
       }

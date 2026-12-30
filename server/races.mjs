@@ -164,5 +164,13 @@ export function createRaces() {
     const entry = active.get(player.id);
     return entry ? { ...player, ...entry.position } : player;
   }
-  return { update, remove, view, has: id => active.has(id) };
+  return {snapshot:()=>({race,active:[...active],winners:[...winners]}),
+    resume(data){
+      race=data.race;
+      for(const [key,row] of data.winners)winners.set(key,row);
+      for(const [id,row] of data.active){
+        row.result=race.racers.find(r=>r.id===id);
+        active.set(id,row);
+      }
+    },saved:()=>[...winners],restore:rows=>{for(const [k,v] of rows||[])winners.set(k,v)}, update, remove, view, has: id => active.has(id) };
 }

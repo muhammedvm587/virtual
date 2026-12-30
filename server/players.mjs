@@ -71,10 +71,10 @@ async function readUpdate(request) {
 
 // Both local listeners serve the same canonical site. Only public player IDs
 // enter snapshots. Tokens, timers and rate limits belong to the session map.
-export function localPlayers(site,room="") {
-  if (!room && rooms.has(site)) return rooms.get(site);
+export function localPlayers(site,room="",cloud=null) {
+  if (!cloud && !room && rooms.has(site)) return rooms.get(site);
   const sessions = new Map();
-  const grade = createQuiz(site,room);
+  const grade = cloud?.grade || createQuiz(site,room);
   const races = createRaces();
   const fleetState = new Map(fleet.map(({ id, x, z, yaw }) =>
     [id, { id, x, z, yaw, speed: 0, owner: null, outfit: null }]));
@@ -107,12 +107,12 @@ export function localPlayers(site,room="") {
 
   // No await between checking a seat, committing an owner and taking a
   // snapshot. Two simultaneous requests cannot both win the same ride.
-  function update({ token, state, leave, parked, raceAction, quizAction, quizKey, voice }) {
+  async function update({ token, state, leave, parked, raceAction, quizAction, quizKey, voice }) {
     if (leave) {
       remove(token, parked);
       return reply({ left: true });
     }
-    const now = performance.now();
+    const now = Date.now();
     let session = sessions.get(token);
     if (!session) {
       if (sessions.size >= maxPlayers) return fail(503, 'Campus is full. Try again shortly.');
@@ -174,14 +174,30 @@ export function localPlayers(site,room="") {
     if(quizAction){
       if(!session.quizKey && typeof quizKey==='string' && /^[a-f0-9]{32}$/.test(quizKey))session.quizKey=quizKey;
       quiz=competing ? {error:'Finish the race before taking a quiz.'}
-        : grade({key:session.quizKey,action:quizAction,state:session.player});
+        : await grade({key:session.quizKey,action:quizAction,state:session.player});
     }
-    if (session.timer) session.timer.refresh();
+    if(cloud?.distributed)session.at=now;
+    else if (session.timer) session.timer.refresh();
     else session.timer = setTimeout(() => remove(token), lifetime).unref();
     return reply({ id, voice:session.voice?{ids:[...sessions.values()].filter(s=>s.voice).map(s=>s.id),messages:session.inbox?.splice(0)||[]}:undefined, players: Array.from(sessions.values(), s => races.view(s.player)),
       vehicles: [...fleetState.values()], correction, quiz, ...event });
   }
-  if(!room)rooms.set(site, update);
+  update.restore=data=>{
+    if(!data)return;
+    for(const v of data.vehicles||[])if(fleetState.has(v.id))Object.assign(fleetState.get(v.id),v);
+    races.restore(data.winners);
+  };
+  update.saved=()=>({vehicles:[...fleetState.values()].map(({id,x,z,yaw})=>({id,x,z,yaw})),winners:races.saved()});
+  update.snapshot=()=>({sessions:[...sessions],fleet:[...fleetState],race:races.snapshot()});
+  update.resume=data=>{
+    for(const [id,v] of data.fleet)fleetState.set(id,v);
+    races.resume(data.race);
+    for(const [token,s] of data.sessions){
+      sessions.set(token,s);
+      if(Date.now()-s.at>lifetime)remove(token);
+    }
+  };
+  if(!cloud&&!room)rooms.set(site, update);
   return update;
 }
 

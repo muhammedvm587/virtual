@@ -17,3 +17,10 @@ Text chat uses T. In a room select **Join voice** to enable your microphone, and
 The Windows shared launcher is for a private 192.168.18.x network. Keep the generated admin-key.txt, .stage-data and .quiz-data private. The stage controller is host-only. See START HERE.txt for controls. GitHub stores the source and assets. GitHub Pages alone cannot run the multiplayer server.
 
 The included campus artwork, branding and film are provided as project assets. Third-party licensing information is in site/vendor/LICENSE.
+
+
+## Vercel hosting
+
+Connect a private Vercel Blob store with OIDC and set STAGE_ADMIN_KEY as a sensitive production variable. Use /admin.html to manage the screen. Do not commit a key. The stage manifest, video pieces, room parking checkpoints, race winners and quiz records use private storage. Scores use the browser profile, nickname and room. Retain the same browser storage to keep your identity.
+
+For shared live sessions across instances, connect Upstash Redis with KV_REST_API_URL and KV_REST_API_TOKEN or UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN. Redeploy after connecting. Without Redis, live sessions are instance-local. Disconnected players expire after 8 seconds and inactive Redis rooms after 30 minutes. Text messages expire after 15 minutes.
