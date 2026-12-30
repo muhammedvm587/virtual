@@ -14,6 +14,7 @@ export default async function handler(req,res){
  const code=url.searchParams.get('room')||'';
  if(code&&!/^(room-[A-F0-9]{12}|solo-[a-f0-9]{32})$/.test(code))return res.status(400).end();
  const distributed=enabled&&!code.startsWith('solo-');
+ if(route==='players'||route==='chat')res.setHeader('X-Campus-Storage',distributed?'shared':'local');
  const now=Date.now();
  for(const [id,r] of rooms)if(id && now-r.time>1800000)rooms.delete(id);
  if(!rooms.has(code)){
@@ -41,5 +42,6 @@ export default async function handler(req,res){
  response.headers.forEach((v,k)=>res.setHeader(k,v));
  res.status(response.status).end(Buffer.from(await response.arrayBuffer()));
 }
+
 
 
