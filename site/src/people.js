@@ -248,9 +248,9 @@ function garment(p,parent,sitting,simple){
 }
 
 function build(outfit,simple,variant){
-  const visitor=outfit==='visitor',shaikh=outfit==='shaikh',usthad=outfit==='usthad',student=outfit==='student';
+  const visitor=['visitor','ruby'].includes(outfit),shaikh=outfit==='shaikh',usthad=outfit==='usthad'||outfit==='jade',student=outfit==='student';
   const [skin,shade,lips]=skinTones[variant%skinTones.length];
-  const cloth=shaikh?0x182e2d:usthad?0xf7f2dd:student?0xf9faf7:[0x5488a8,0xa26c43,0x648474,0x517183][variant%4];
+  const cloth=outfit==='ruby'?0x912541:outfit==='jade'?0x157156:shaikh?0x182e2d:usthad?0xf7f2dd:student?0xf9faf7:[0x5488a8,0xa26c43,0x648474,0x517183][variant%4];
   const p={visitor,shaikh,usthad,student,skin,shade,lips,cloth,
     detail:shaikh?gold:usthad?0xc4b596:student?0xbfcfd6:0x335468,
     beard:shaikh?0xa29e95:0x2b2222,hair:shaikh?0x746b62:0x231d1b,
@@ -365,7 +365,7 @@ export function poseTea(actor,holding,sipping,time){
 }
 
 export function createPerson(outfit='student'){
-  const styles=['student','visitor','usthad','shaikh'];
+  const styles=['student','visitor','usthad','shaikh','ruby','jade'];
   if(!styles.includes(outfit))outfit='student';
   return build(outfit,false,outfit==='student'?1:0);
 }

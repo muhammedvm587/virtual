@@ -69,17 +69,36 @@ export function createQuiz(site,room='',records=null) {
     // Never replace an unreadable score file with an empty one.
     return () => ({coins: 0, leaders: [], error: 'Quiz unavailable. Check the questions and scores on the host PC.'});
   }
-  return function quiz({key, action, state}) {
+  return function quiz({key, action, state, victory}) {
     if (typeof key !== 'string' || !/^[a-f0-9]{32}$/.test(key)) {
       return {coins: 0, leaders: [], error: 'Rejoin the campus to use the quiz.'};
     }
     const player = createHash('sha256').update(key).digest('hex');
-    const balance = record => (record?.awarded.size || 0) * reward;
+    const catalog={ruby:30,jade:40,comet:60,aurora:90};
+    const owned=r=>Object.keys(catalog).filter(k=>r?.awarded.has('buy:'+k));
+    const earned=r=>Array.from(r?.awarded||[]).reduce((n,k)=>n+(k.startsWith('win:')?30:k.startsWith('buy:')?0:reward),0);
+    const balance=r=>earned(r)-owned(r).reduce((n,k)=>n+catalog[k],0);
     function reply(fields = {}) {
       const leaders = Array.from(scores.values(), record =>
-        ({name: record.name, coins: balance(record)}));
+        ({name: record.name, coins: earned(record)}));
       leaders.sort((a,b) => b.coins - a.coins || a.name.localeCompare(b.name));
-      return {coins: balance(scores.get(player)), missions:[...(scores.get(player)?.awarded||[])].filter(id=>id.startsWith('mission-')).map(id=>id.slice(8)), leaders, ...fields};
+      return {catalog,owned:owned(scores.get(player)),coins: balance(scores.get(player)), missions:[...(scores.get(player)?.awarded||[])].filter(id=>id.startsWith('mission-')).map(id=>id.slice(8)), leaders, ...fields};
+    }
+    if(victory || action?.type==='buy'){
+      const prior=scores.get(player);
+      const item=action?.id;
+      if(!victory && !Object.hasOwn(catalog,item))return reply({error:'Unknown item.'});
+      const entry=victory?'win:'+victory:'buy:'+item;
+      if(prior?.awarded.has(entry))return reply({awarded:0});
+      if(!victory && balance(prior)<catalog[item])return reply({error:'Collect more coins to unlock this item.'});
+      const next=new Map(scores);
+      next.set(player,{name:state.name,awarded:new Set(prior?.awarded).add(entry),missed:new Set(prior?.missed)});
+      try{
+        if(records)records.splice(0,records.length,...Array.from(next,([k,r])=>[k,r.name,[...r.awarded],[...r.missed]]));
+        else if(!memory)saveScores(folder,file,next);
+      }catch{return reply({error:'Wallet could not be saved.'})}
+      scores=next;
+      return reply({awarded:victory?30:0,recorded:true});
     }
     if(action?.type==='mission'){
       const valid={

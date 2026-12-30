@@ -7,6 +7,8 @@ const speeds=(normal,boost)=>({maxSpeed:normal/3.6,boostSpeed:boost/3.6});
 export const raceSpeeds={car:speeds(70,100),bike:speeds(66,96)};
 export const coastDeceleration=16;
 export const fleet=[
+  {id:'aurora',type:'Car',label:'Aurora GT',paint:0xe6a633,x:24,z:5.1,yaw:halfPi,width:2.09,length:4.24,...speeds(74,108)},
+  {id:'comet',type:'Bike',label:'Comet bike',paint:0xbd354f,x:30,z:5.1,yaw:-halfPi,width:.73,length:1.94,...speeds(68,102)},
   {id:'car',type:'Car',label:'City hatchback',x:7,z:5.1,yaw:halfPi,width:2.09,length:4.24,...speeds(54,80)},
   {id:'bike',type:'Bike',label:'Road bike',x:14,z:5.1,yaw:-halfPi,width:.73,length:1.94,...speeds(58,88)},
   {id:'suv',type:'Car',label:'Trail SUV',x:-10,z:7.8,yaw:-halfPi,width:2.22,length:4.61,...speeds(56,82)},

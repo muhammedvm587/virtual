@@ -1,6 +1,6 @@
 // The server sends choices and completion flags. It keeps the answer key
 // and returns the player's updated balance after each submission.
-export function createQuiz({request,pause,resume,active,notify}){
+export function createQuiz({request,pause,resume,active,notify,wear}){
   const get=id=>document.getElementById(id);
   const element=(tag,text)=>{
     const el=document.createElement(tag);
@@ -10,8 +10,8 @@ export function createQuiz({request,pause,resume,active,notify}){
   const app=get('app'),mission=get('mission'),location=mission.parentElement;
   const wallet=element('button'),badge=element('span'),count=element('span','0');
   badge.className='quiz-coin';badge.setAttribute('aria-hidden','true');
-  count.id='coin-count';wallet.id='coins';wallet.title='Quiz coins and leaderboard';
-  wallet.append(badge,count);
+  count.id='coin-count';wallet.id='coins';wallet.title='Shop and leaderboard';
+  wallet.append(badge,count,element('span','Shop'));
   const strip=element('div');strip.id='quiz-strip';
   mission.before(strip);strip.append(mission,wallet);
   const launch=element('button');
@@ -47,7 +47,7 @@ export function createQuiz({request,pause,resume,active,notify}){
         </div>
       </section>
       <section id="quiz-board">
-        <h3>Leaderboard</h3>
+        <div id="campus-shop"></div><strong>Leaderboard · lifetime coins</strong>
         <ol id="quiz-leaders"></ol>
         <p id="quiz-empty">No scores yet.</p>
         <button id="quiz-refresh">Refresh scores</button>
@@ -79,12 +79,40 @@ export function createQuiz({request,pause,resume,active,notify}){
       if(data.awarded)notify(tasks[id]+'  ✓  +10 coins',3500);
     }).catch(()=>{}).finally(()=>{checking=false});
   }
+  const products={ruby:'Ruby shirt',jade:'Jade robe',comet:'Comet bike',aurora:'Aurora GT'};
+  let owned=new Set();
+  window.addEventListener('campus-prize',({detail})=>{
+    scores(detail);
+    notify('Race won! +30 coins',5000);
+  });
+  function shop(data){
+    owned=new Set(data.owned);
+    const list=get('campus-shop');
+    list.replaceChildren(element('p','Win a car, bike or swimming race for 30 coins. Unlock items for this room.'));
+    for(const [id,label] of Object.entries(products)){
+      const row=element('div'),button=element('button'),dress=id==='jade'||id==='ruby';
+      const price=data.catalog[id],has=owned.has(id);
+      row.append(element('strong',label),button);
+      button.textContent=has?(dress?'Wear':'Owned'):'Buy · '+price;
+      button.disabled=has?!dress:data.coins<price;
+      button.onclick=()=>{
+        if(busy)return;
+        if(has){wear(id);panel.close();return}
+        if(!confirm('Spend '+price+' coins on '+label+'?'))return;
+        load({type:'buy',id},updated=>{
+          if(updated.owned?.includes(id))status.textContent=dress?'Unlocked. Tap Wear to change.':'Unlocked. Look on the road east of the main gate.';
+        });
+      };
+      list.append(row);
+    }
+  }
   function scores(data){
+    if(data.owned && data.catalog)shop(data);
     if(data.missions)completed=new Set(data.missions);
     if(Number.isFinite(data.coins)){
       count.textContent=String(data.coins);
       get('quiz-balance').textContent=data.coins+' coins';
-      wallet.setAttribute('aria-label',data.coins+' quiz coins. Open leaderboard');
+      wallet.setAttribute('aria-label',data.coins+' quiz coins. Open shop and leaderboard');
     }
     if(!Array.isArray(data.leaders))return;
     leaders.replaceChildren();
@@ -180,7 +208,7 @@ export function createQuiz({request,pause,resume,active,notify}){
     if(!active() || app.classList.contains('competing') || document.querySelector('dialog[open]'))return;
     station=spot||null;
     panel.classList.toggle('scores-only',!station);
-    title.textContent=station?.label||'Leaderboard';
+    title.textContent=station?.label||'Campus shop';
     pause();
     panel.showModal();panel.scrollTop=0;
     return loadStation();
@@ -195,6 +223,6 @@ export function createQuiz({request,pause,resume,active,notify}){
     if(pending)refresh();
   };
   scores({coins:0,leaders:[]});
-  return {open,refresh,update,mission:checkMission,summary:()=> 'Bonus missions ('+completed.size+'/6) · 10 coins each — '+Object.entries(tasks).map(([id,label])=>(completed.has(id)?'✓ ':'○ ')+label).join(' · ')};
+  return {canRide:id=>!['aurora','comet'].includes(id)||owned.has(id),open,refresh,update,mission:checkMission,summary:()=> 'Bonus missions ('+completed.size+'/6) · 10 coins each — '+Object.entries(tasks).map(([id,label])=>(completed.has(id)?'✓ ':'○ ')+label).join(' · ')};
 }
 

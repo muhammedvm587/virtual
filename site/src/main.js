@@ -35,7 +35,7 @@ const chat=createChat({active,onOpen(){
 const received=new Set();
 const keys=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight']);
 let world,player,races,name='',style='student',started=false,area=0,anchor,changing=true;
-const quiz=createQuiz({request:body=>world.network.quiz(body),pause,resume,active,notify});
+const quiz=createQuiz({request:body=>world.network.quiz(body),wear:id=>{style=id;world.outfit(id);world.network.wear(id);changing=true},pause,resume,active,notify});
 const station=()=>world.overview || races.competing || world.rides.active || player.seated || player.swimming ? undefined : nearSpot(player);
 let paintMap,frame,last,hideNotice,drag=null,thumb=null,sound=false;
 const update=(node,value)=>{if(node.textContent!==value)node.textContent=value};
@@ -143,6 +143,7 @@ async function ride(){
   if(player.seated || player.air)return;
   const v=world.rides.near(player.x,player.z);
   if(!v){notify('Choose a free vehicle in Places, then move close to it.');return}
+  if(!quiz.canRide(v.id)){notify('Unlock '+v.label+' in the coin shop first.');return}
   boarding=true;
   const seat=await world.network.claim(v);
   boarding=false;

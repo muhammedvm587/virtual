@@ -143,7 +143,7 @@ export function createRaces() {
       position.speed = 0;
       result.time = now - race.startAt;
       if (winners.get(race.kind)?.id !== race.id) {
-        winners.set(race.kind, { id: race.id, kind: race.kind, name: result.name, time: result.time });
+        winners.set(race.kind, { id: race.id, kind: race.kind, winnerId:result.id, name: result.name, time: result.time });
       }
       tick(now);
     }

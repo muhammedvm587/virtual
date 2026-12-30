@@ -44,6 +44,7 @@ export function multiplayer(scene,rides,player,labels,notify,markDirty){
     labels.remove(guest.tag);discard(guest.body);guests.delete(guest.state.id);
   }
   function receive(data){
+    if(data.prize)window.dispatchEvent(new CustomEvent('campus-prize',{detail:data.prize}));
     const previous=id;id=data.id;lastSeen=performance.now();
     let redraw=!joined;
     const others=data.players.filter(p=>p.id!==id);
@@ -111,7 +112,7 @@ export function multiplayer(scene,rides,player,labels,notify,markDirty){
     try{
       const response=await fetch(endpoint('players'),{method:'POST',cache:'no-store',signal:AbortSignal.timeout(3500),
         headers:{'Content-Type':'application/json'},body:JSON.stringify({token,name,outfit,voice:signal,...makeState(),parked:drop,raceAction:command?.body,
-          quizKey:attempt?quizKey:undefined,quizAction:attempt?.body})});
+          quizKey,quizAction:attempt?.body})});
       if(!response.ok){
         if([404,405].includes(response.status))unavailable=true;
         throw new Error(response.status===503?'Campus full':'Reconnecting');
@@ -234,7 +235,7 @@ export function multiplayer(scene,rides,player,labels,notify,markDirty){
       parked:v && !v.race?{id:v.id,x:v.x,z:v.z,yaw:v.yaw}:parked})],{type:'application/json'}));
   });
   window.addEventListener('pageshow',()=>{if(name&&!active){active=true;poll()}});
-  return {join,update,own,claim,park,race,quiz,diners:()=>Array.from(guests.values(),g=>g.state),positions:()=>Array.from(guests.values(),g=>({x:g.x,z:g.z})),now:()=>serverClock===null?Date.now():serverClock+performance.now(),
+  return {wear:choice=>{outfit=choice},join,update,own,claim,park,race,quiz,diners:()=>Array.from(guests.values(),g=>g.state),positions:()=>Array.from(guests.values(),g=>({x:g.x,z:g.z})),now:()=>serverClock===null?Date.now():serverClock+performance.now(),
     onRace(callback){raceUpdate=callback},setOverview(value){
     if(value && !overhead && name)makeState();
     overhead=!!value;

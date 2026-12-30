@@ -8,7 +8,7 @@ import { createRaces, raceVehicle } from './races.mjs';
 
 const rooms = new Map();
 const maxPlayers = 32, lifetime = 8000, maxBytes = 16384;
-const outfits = new Set(['student', 'visitor', 'shaikh', 'usthad']);
+const outfits = new Set(['student', 'visitor', 'shaikh', 'usthad','ruby','jade']);
 const poses = new Set(['stand', 'walk', 'jump', 'sit', 'swim', 'ride']);
 const vehicleIds = new Set(fleet.map(v => v.id));
 const inside = (v, low, high) => Number.isFinite(v) && v >= low && v <= high;
@@ -125,7 +125,15 @@ export function localPlayers(site,room="",cloud=null) {
     if (session.credit < 1) return fail(429, 'Wait briefly before the next update.');
     session.credit--;
     const { id, player } = session;
+    if(!session.quizKey && typeof quizKey==='string' && /^[a-f0-9]{32}$/.test(quizKey))session.quizKey=quizKey;
+    const premium=['ruby','jade','comet','aurora'];
+    if(premium.includes(state.outfit)&&!session.owned?.includes(state.outfit))state.outfit='visitor';
+    if(premium.includes(state.vehicle)&&!session.owned?.includes(state.vehicle))return fail(403,'Unlock this vehicle in the shop.');
     const event = races.update(id, state, raceAction);
+    // Pay only on a later poll, once the winning room snapshot has committed.
+    const win=event.winners.find(w=>w.winnerId===id && w.id===event.race?.id);
+    const payout=session.pendingWin;
+    if(win && session.lastWin!==win.id){session.pendingWin=win.id;session.lastWin=win.id}
     const competing = races.has(id);
     if (competing || session.competing || raceVehicle(state.vehicle)) {
       // Preserve the last valid pedestrian position. Race controls cannot
@@ -171,11 +179,16 @@ export function localPlayers(site,room="",cloud=null) {
       }
     }
     let quiz;
+    if(payout && !quizAction && session.quizKey){
+      const wallet=await grade({key:session.quizKey,state:session.player,victory:payout});
+      if(!wallet.error){delete session.pendingWin;event.prize=wallet}
+    }
     if(quizAction){
       if(!session.quizKey && typeof quizKey==='string' && /^[a-f0-9]{32}$/.test(quizKey))session.quizKey=quizKey;
       quiz=competing ? {error:'Finish the race before taking a quiz.'}
         : await grade({key:session.quizKey,action:quizAction,state:session.player});
     }
+    if(quiz?.owned)session.owned=quiz.owned;
     if(cloud?.distributed)session.at=now;
     else if (session.timer) session.timer.refresh();
     else session.timer = setTimeout(() => remove(token), lifetime).unref();
