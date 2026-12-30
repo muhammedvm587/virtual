@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d2730">
+  <link rel="icon" href="assets/academy.png">
+  <title>Campus Walk • Darul Falah Islamic Academy</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="quiz.css">
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.js" } }
+  </script>
+<link rel="stylesheet" href="welcome.css"></head>
+<body>
+  <main id="app" data-mode="loading">
+    <canvas id="world" aria-label="First-person view of Darul Falah Islamic Academy"></canvas>
+    <div id="shade"></div>
+    <header>
+      <div class="identity">
+        <span class="crest"></span>
+        <div>Darul Falah<span>Islamic Academy</span></div>
+      </div>
+      <nav aria-label="View options">
+        <button type="button" id="time" class="glass" aria-label="Switch to day" title="Switch to day (N)">☀ <span>Day</span></button>
+        <button type="button" id="auto-time" class="glass" title="Use campus time (H)" hidden>Auto</button>
+        <a href="admin.html" class="glass admin" target="_blank" rel="noopener">Stage admin</a>
+        <button class="glass" id="help" aria-label="Controls" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M6 9h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M6 12h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M8 15.4h8"/></svg>
+          <span>Controls</span>
+        </button>
+        <button id="fullscreen" class="glass" title="Full screen" aria-label="Full screen">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path id="expand-icon" d="M3 9V4h5M16 4h5v5M21 15v5h-5M8 20H3v-5"/></svg>
+        </button>
+      </nav>
+    </header>
+    <section id="intro">
+      <div class="eyebrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 10c0 5-7 12-7 12S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.4"/></svg> Thaliparamba, Kerala</div>
+      <h1 id="title">Campus<em>Live</em></h1>
+      <div id="load"><p role="status" id="status">Preparing your campus…</p><progress id="meter" max="100" value="1"></progress></div>
+      <form id="welcome" hidden>
+        <label for="nickname">Nickname <small>Visible to your room</small></label>
+        <div class="lobby-grid">
+          <input id="nickname" required maxlength="28" placeholder="Enter a nickname" autocomplete="off" spellcheck="false">
+          <button class="primary" value="create"><svg viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg>Create room</button>
+          <button id="join-room" value="join"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 20a7 7 0 0 1 14 0M16 5a4 4 0 0 1 0 7m2 2q4 1 4 6"/></svg>Join room</button>
+        </div>
+        <div class="lobby-grid modes">
+          <button value="public"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/></svg>Public</button>
+          <button value="solo"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M17 7l-3 7-7 3 3-7z"/></svg>Explore solo</button>
+        </div>
+        <p id="lobby-message" role="status">Join a room for live voice and text chat.</p>
+      </form>
+      <dialog id="join-panel"><form id="join-form"><h2>Join room</h2><input id="code" required pattern="[a-fA-F0-9]{12}" maxlength="12" placeholder="12-character room code" aria-label="Room code"><button class="primary">Join room</button><button type="button" id="cancel-room">Cancel</button></form></dialog><div id="resume" hidden>
+        <select id="quality" aria-label="Graphics"><option value="auto">Adaptive graphics</option><option value="cinematic">Cinematic graphics</option></select><button id="start" class="primary">Resume walk <span>→</span></button>
+        <button class="glass" id="paused-map">Places</button>
+        <button class="glass" id="paused-races">Races</button>
+        <button class="glass" id="edit">Change outfit</button>
+      </div>
+      <button id="retry" class="primary" hidden>Try again</button>
+    </section>
+    <div class="hints">
+      <span><span class="keys"><kbd>↑ ↓ ← →</kbd> or <kbd>WASD</kbd></span> Walk</span>
+      <span><kbd>Shift</kbd> Run</span><span><kbd>E</kbd> Sit / stand</span>
+    </div>
+    <div id="in-play">
+      <div class="location">
+        <div id="location"></div><small id="session-label"></small>
+        <button id="mission" title="Open mission and places"></button>
+        <div id="online" aria-live="polite">Joining…</div>
+        <button id="campus-time" title="Automatic lighting follows Kerala time"></button>
+      </div>
+      <div id="toolbar">
+        <button class="glass" id="sky" aria-label="Switch to day" title="Switch to day (N)">☀</button>
+        <button class="glass" id="race-open" aria-label="Multiplayer races" title="Multiplayer races (G)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V4c6-5 10 4 16-1v11c-6 5-10-4-16 1"/><path d="M4 9.5c6-5 10 4 16-1M9.4 3v10.6M14.7 5v10.6"/></svg><span>Races</span></button>
+        <button class="glass" id="map"><kbd>M</kbd> Places</button>
+        <button class="glass" id="view" aria-label="Switch view" title="Switch view"><kbd>V</kbd>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h4l2-3h6l2 3h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="4"/></svg>
+        </button>
+        <button class="glass" id="pause" aria-label="Pause"><kbd>Esc</kbd><svg viewBox="0 0 24 24"><path stroke-width="4" d="M8 6v12M16 6v12"/></svg></button>
+      </div>
+      <button type="button" id="minimap-open" aria-label="Campus map. Open Places" title="Campus map (M for Places)">
+        <canvas id="minimap"></canvas>
+      </button>
+      <div id="toast" role="status" hidden></div>
+      <section id="race-hud" hidden aria-label="Live race">
+        <div class="pace"><strong id="race-rank"></strong><span id="race-progress"></span><time id="race-elapsed"></time></div>
+        <div class="race-meter"><div id="race-meter"></div></div>
+        <div class="pace"><span id="race-arrow">↑</span><span id="race-next"></span><button id="race-more">Standings</button></div>
+      </section>
+      <div id="race-count" hidden role="status"></div>
+      <div id="race-banner" hidden role="status"></div>
+      <section id="speedometer" aria-label="Vehicle speed">
+        <div class="dial">
+          <svg viewBox="0 0 120 88" aria-hidden="true">
+            <path class="scale" d="M14 76 A49 49 0 1 1 106 76" pathLength="100"/>
+            <path id="speed-fill" d="M14 76 A49 49 0 1 1 106 76" pathLength="100"/>
+            <path class="ticks" d="M22 73 A40.5 40.5 0 1 1 98 73" pathLength="100"/>
+          </svg>
+          <strong id="speed-number">0</strong>
+          <small><span id="gear">D</span> km/h</small>
+        </div>
+        <button id="boost" type="button" title="Hold Shift to boost while accelerating" aria-pressed="false">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m3 8 7-5 7 5M3 16l7-5 7 5"/></svg>
+          <span>Boost</span><kbd>Shift</kbd>
+        </button>
+      </section>
+      <div id="swim-panel" hidden>
+        <div class="swim-options">
+          <button id="course" title="Change course (B)">Buoy sprint ⇄</button>
+          <button id="race" title="Start or stop (C)">Start · C</button>
+        </div>
+        <div id="race-stats"></div>
+        <div id="guide"><span id="bearing" aria-hidden="true">↑</span><span id="range"></span></div>
+      </div>
+      <div id="chat-launcher">
+        <button type="button" class="glass" id="chat-open" aria-haspopup="dialog" aria-label="Open campus chat" title="Campus chat (T)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-7l-6 3z"/><path d="M7 10h10M7 14h6"/></svg>
+          Chat <kbd>T</kbd><span id="chat-count" hidden></span>
+        </button>
+        <button class="glass" id="voice" hidden>Join voice</button><span id="chat-preview" hidden></span>
+      </div>
+      <div id="actions">
+        <button class="glass" id="ride" hidden>Ride</button>
+        <button class="glass" id="stage" hidden>On stage</button>
+        <button class="glass" id="audio" hidden></button>
+        <button class="glass" id="seat-hint" hidden></button>
+        <button class="glass" id="tea" hidden>Get chaya</button>
+        <button class="primary" id="land" hidden>Walk from the entrance</button>
+      </div>
+      <div id="touch">
+        <div id="stick" aria-label="Drag to walk"><div></div></div>
+        <div id="buttons">
+          <button id="run" aria-pressed="false">Run</button>
+          <button id="sit">Sit</button><button id="jump">Jump</button>
+        </div>
+      </div>
+    </div>
+    <dialog id="events" aria-labelledby="event-title">
+      <div class="dialog-head">
+        <div><div class="event-eyebrow">DARUL FALAH &nbsp; / &nbsp; MULTIPLAYER</div><h2 id="event-title">Campus races</h2></div>
+        <form method="dialog"><button class="close" aria-label="Close races">×</button></form>
+      </div>
+      <p id="event-note"></p>
+      <div id="event-room" hidden>
+        <div class="room-title"><strong id="event-phase"></strong><span id="event-capacity"></span></div>
+        <div id="event-players"></div>
+        <div id="event-actions">
+          <button id="event-join" class="primary">Join race</button>
+          <button id="event-start" class="primary">Start race</button>
+          <button id="event-return">Back to race</button>
+          <button id="event-leave">Leave race</button>
+        </div>
+      </div>
+      <p id="event-error" role="alert" hidden></p>
+      <div id="event-list"></div>
+      <div id="event-history" hidden>
+        <div class="event-eyebrow">LATEST WINNERS</div>
+        <div id="event-winners"></div>
+      </div>
+    </dialog>
+    <dialog id="chat" aria-labelledby="chat-title">
+      <div class="dialog-head">
+        <h2 id="chat-title">Campus chat</h2>
+        <form method="dialog"><button class="close" aria-label="Close chat">×</button></form>
+      </div>
+      <p>Everyone here can read your name and messages. Keep personal details private.</p>
+      <div id="roster" aria-label="Online players"></div>
+      <div id="chat-list" role="log" aria-label="Recent messages" aria-live="polite"></div>
+      <div id="chat-info" role="status">Messages are visible for 15 minutes.</div>
+      <form id="chat-compose">
+        <input id="chat-message" type="text" maxlength="240" required placeholder="Write a message…" aria-label="Write a message" autocomplete="off" enterkeyhint="send" autofocus>
+        <button type="submit" id="chat-send" class="primary">Send</button>
+      </form>
+    </dialog>
+    <dialog id="outfits" aria-labelledby="outfit-title">
+      <div class="dialog-head"><h2 id="outfit-title">Choose your outfit</h2>
+        <form method="dialog"><button class="close" aria-label="Go back">×</button></form>
+      </div>
+      <div class="wardrobe">
+        <div class="portrait"><canvas id="portrait" width="392" height="580" aria-label="Outfit preview"></canvas></div>
+        <div id="styles">
+          <button data-outfit="student">Student<small>Uniform &amp; backpack</small></button>
+          <button data-outfit="visitor">Visitor<small>Everyday clothes</small></button>
+          <button data-outfit="shaikh">Shaikh<small>Turban &amp; green robe</small></button>
+          <button data-outfit="usthad">Usthad<small>Kufi &amp; cream shawl</small></button>
+        </div>
+      </div>
+      <button class="primary" id="enter">Enter campus <span>→</span></button>
+    </dialog>
+    <dialog id="places" aria-labelledby="places-title">
+      <div class="dialog-head"><h2 id="places-title">Campus places</h2>
+        <form method="dialog"><button class="close" aria-label="Close places">×</button></form>
+      </div>
+      <p id="quest"></p>
+      <div id="destinations"></div>
+      <p>Select a view to travel there. The three aerial views have a button to return to the entrance.</p>
+    </dialog>
+    <dialog id="instructions" aria-labelledby="help-title">
+      <div class="dialog-head"><h2 id="help-title">Walking controls</h2>
+        <form method="dialog"><button aria-label="Close controls" id="close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+      </div>
+      <dl>
+        <div><dt>Walk / run</dt><dd><kbd>↑ ↓ ← →</kbd><kbd>WASD</kbd><kbd>Shift</kbd></dd></div>
+        <div><dt>Sit near a seat / stand up</dt><dd><kbd>E</kbd></dd></div>
+        <div><dt>Get chaya at the counter / drink</dt><dd><kbd>E</kbd><kbd>Q</kbd></dd></div>
+        <div><dt>Quiz at a sign / leaderboard elsewhere</dt><dd><kbd>K</kbd></dd></div>
+        <div><dt>Jump</dt><dd><kbd>Space</kbd></dd></div>
+        <div><dt>Visit places / switch view</dt><dd><kbd>M</kbd><kbd>V</kbd></dd></div>
+        <div><dt>Ride / leave vehicle</dt><dd><kbd>R</kbd></dd></div>
+        <div><dt>Boost while driving forward</dt><dd><kbd>Shift</kbd></dd></div>
+        <div><dt>Multiplayer races / standings</dt><dd><kbd>G</kbd></dd></div>
+        <div><dt>Open chat / send</dt><dd><kbd>T</kbd><kbd>Enter</kbd></dd></div>
+        <div><dt>Day or night / automatic time</dt><dd><kbd>N</kbd><kbd>H</kbd></dd></div>
+        <div><dt>Go on stage / return</dt><dd><kbd>X</kbd></dd></div>
+        <div><dt>Stage sound / pause walk</dt><dd><kbd>F</kbd><kbd>Esc</kbd></dd></div>
+      </dl>
+      <p>Move the mouse to look around. If you can see the cursor, click and drag. Press Esc to release the mouse.</p>
+      <p>On a phone, drag the left joystick and swipe the scene to look. Tap Run to toggle speed. Tap the camera to see your outfit.</p>
+      <p>Find the library, computer lab and auditorium. You can walk there or pick them in Places.</p>
+      <p>Names with green dots are other players. Gold dots mark campus characters. Open chat to see who is online.</p>
+      <p>Auto follows Kerala time. Dawn and sunset change the sky and the lamps switch on at 6:30 PM. Tap the sun or moon to override it, then tap Auto or press H to follow the clock again.</p>
+      <p>Open Races to host a car, bike or swimming race. After a second player joins, the host can start the countdown. Times keep running while menus are open.</p>
+      <p>Choose a vehicle in Places and press R or tap Ride. Drive with ↑ ↓ or W and S. Steer with ← → or A and D. Hold Shift while accelerating for extra speed. On a phone, push the joystick forward and hold Boost. Release before a turn. The dial shows km/h and R for reverse.</p>
+      <p>Drive through both gates and keep right of the audience to reach the college. Press R or tap Park to get out.</p>
+      <p>At the pond, walk through the gate and down the steps. Use the same controls to swim. Press B to switch courses and C to start or stop. On a phone, tap the course name or Start. Follow the arrow through each ring, then swim back to the steps.</p>
+    </dialog>
+  </main>
+  <script>
+    if (location.protocol === "file:") {
+      document.getElementById("status").textContent = "Open Start Campus.cmd in the CampusLive folder instead of opening this file directly.";
+    }
+  </script>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

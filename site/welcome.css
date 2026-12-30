@@ -1,0 +1,57 @@
+#app{background:#101525 url("assets/dusk.png") 60% 50%/cover no-repeat;--sun:#ffb865;--ivory:#fffaf2}
+#app:is([data-mode=loading],[data-mode=ready],[data-mode=lounge]) #world{opacity:0;pointer-events:none}
+#app:not([data-mode=paused]) #shade{background:linear-gradient(90deg,rgba(7,12,26,.87),rgba(8,13,25,.54) 31%,transparent 68%),linear-gradient(0deg,#090e1ee3,transparent 33%,transparent 77%,#10162d77)}
+#app header{top:clamp(18px,4.5vh,54px);z-index:2}
+#app .identity div{font:700 23px/1.05 system-ui;letter-spacing:-.85px}
+#app .identity div span{letter-spacing:.18em;color:#ffd9af}
+#app .crest{width:50px}
+#app header .glass,.admin-nav{box-sizing:border-box;font:600 14px/1.1 system-ui;display:inline-flex;align-items:center;justify-content:center;height:43px;background:#1116289c;border:1px solid #ffffff4d;border-radius:12px;color:white;backdrop-filter:blur(16px);text-decoration:none}
+.admin-nav{padding:0 15px;gap:8px}
+#app header .glass:hover,.admin-nav:hover{background:#20243e}
+#app #intro{left:var(--gutter);width:min(485px,100% - var(--gutter)*2);bottom:clamp(92px,16vh,220px);padding:6px 5px 8px 0;overflow:auto;max-height:calc(100dvh - 220px);scrollbar-width:thin}
+#app .eyebrow{font:700 13px/1.25 system-ui;color:#ffca91;letter-spacing:.16em}
+#app h1{font:1000 italic clamp(58px,6.6vw,94px)/1.07 'Arial Black',Arial,sans-serif;letter-spacing:-.076em;margin:12px 0 28px;padding:0 .11em .05em 0;white-space:nowrap;text-shadow:0 5px 35px #090e2655}
+#app h1 em{font-style:inherit;color:#ffac64;background:linear-gradient(174deg,#ffdc8f 15%,#ff9760 60%,#ff7473);background-clip:text;-webkit-text-fill-color:transparent;text-shadow:none}
+#app #intro form label{display:flex;align-items:baseline;justify-content:space-between;color:white;font-size:15px;font-weight:650;margin:0 0 9px}
+#app #visibility,#app #intro label small{font:400 13px/1.3 system-ui;letter-spacing:0;color:#e5e2eb}
+#app #welcome :is(.name-line,.lobby-grid,#more-modes){width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#app #welcome #nickname{grid-column:1/-1;width:100%;height:54px;border-radius:13px;border:1px solid #ffffff52;background:#111726bb;backdrop-filter:blur(18px);padding:0 18px;font:500 16px system-ui;color:white;margin:0 0 4px}
+#app #nickname::placeholder{color:#c3c5d2}
+#app #nickname:focus{outline:2px solid #ffb767;outline-offset:-2px}
+#app #welcome button,#lounge-controls button{height:53px;min-height:0;display:flex;justify-content:center;align-items:center;gap:9px;border-radius:13px;background:#1e263add;backdrop-filter:blur(20px);border:1px solid #ffffff45;font:650 16px/1 system-ui;padding:0 9px;color:white;transition:transform .2s,background .2s}
+#app #welcome button.primary,#lounge-controls button.primary{background:linear-gradient(110deg,#ffcb79,#ff9460);color:#241827;border:none}
+#app #welcome button:hover{background:#35415b;transform:translateY(-2px)}
+#app #welcome button.primary:hover{background:#ffd493}
+#app #welcome :is(#more-modes,.modes){margin-top:12px}
+#app #welcome :is(#more-modes,.modes) button{background:#13192999;font-size:15px;height:48px}
+#app #welcome :is(#more-modes,.modes) button:hover{background:#384057}
+#app #welcome :is(#more-modes,.modes) svg{color:#ffca91}
+
+#app #intro{bottom:clamp(12px,10vh,120px);max-height:calc(100dvh - 100px)}
+#app #title{font-family:Arial,sans-serif;font-weight:1000;font-style:italic;display:block;-webkit-text-stroke:1.5px}
+#app #intro .eyebrow{display:flex}
+#app #intro svg{height:19px;width:19px;fill:none;stroke:currentColor;stroke-width:1.7}
+#app .hints{display:none}
+#app #lobby-message{font:400 14px/1.4 system-ui;margin:14px 0 0;color:#eee}
+#app #intro #quality{border-radius:12px;padding:10px;background:#171e2c;color:white}
+#app #join-form{display:grid;gap:14px}
+#app #join-form input{width:100%}
+#voice{color:white;background:#122330;padding:0 13px}
+#voice.live{background:#8d3435}
+@media(max-width:800px),(max-height:650px){
+ #app header{top:10px}#app #intro{bottom:10px;max-height:calc(100dvh - 77px)}
+ #app #intro #title{font-size:clamp(40px,9.6vw,60px);margin:9px 0 16px}
+ #app .identity div{display:block;font-size:21px}
+ #app[data-mode=ready] nav{display:none}
+}
+@media(max-width:430px),(max-height:510px){
+ #app #welcome button,#app #welcome .modes button{font-size:13px;height:40px;gap:5px}
+ #app #welcome #nickname{height:42px}
+ #app #intro #title{margin:3px 0 9px}
+ #app #welcome .lobby-grid{gap:7px}
+}
+#app:is([data-mode=loading],[data-mode=ready]){background-position:left center;background-size:max(100%,200vh) auto}
+#app:is([data-mode=loading],[data-mode=ready]) #shade{background:linear-gradient(90deg,#060913ed,rgba(7,10,18,.75) 30%,transparent 90%),linear-gradient(0deg,#080b16bd,transparent 70%)}
+#app #title{-webkit-text-stroke:.6px}
+@media(min-width:560px) and (max-width:800px){#app{--gutter:48px}}
+@media(max-height:420px){#app[data-mode=ready] header{display:none}#app[data-mode=ready] #intro{max-height:calc(100dvh - 15px)}}

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102b34">
+  <meta name="referrer" content="no-referrer">
+  <title>Stage control • Darul Falah</title>
+  <link rel="icon" href="assets/academy.png">
+  <link rel="stylesheet" href="admin.css">
+  <script type="module" src="src/admin.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap mast">
+      <div class="brand"><span class="crest"></span><div>Darul Falah<small>Islamic Academy</small></div></div>
+      <nav><a href="./">Campus walk ↗</a><button type="button" class="outline" id="lock" hidden>Lock controls</button></nav>
+    </div>
+  </header>
+  <main class="wrap">
+    <section id="gate" class="card" aria-labelledby="gate-title">
+      <div class="eyebrow">Convocation stage</div>
+      <h1 id="gate-title">Screen control</h1>
+      <p>Sign in to choose the video visitors see on the stage.</p>
+      <form id="access" autocomplete="off">
+        <label for="key">Admin key</label>
+        <input type="password" id="key" autocomplete="off" required spellcheck="false" placeholder="Enter your private key" aria-describedby="key-help">
+        <button class="gold" id="unlock" type="submit">Unlock controls <span aria-hidden="true">→</span></button>
+      </form>
+      <p role="alert" id="access-error" class="error"></p>
+      <p id="key-help" class="note">On the campus computer, open <code>admin-key.txt</code> beside <strong>Start Campus.cmd</strong>. For Netlify, use the private <code>ADMIN_KEY</code> set by the site owner.</p>
+      <noscript>Enable JavaScript to use the screen controls.</noscript>
+    </section>
+    <section id="desk" hidden aria-labelledby="title">
+      <div class="eyebrow">Screen control</div>
+      <h1 id="title" tabindex="-1">Convocation stage</h1>
+      <div class="workspace">
+        <section class="card" aria-labelledby="screen-title">
+          <div class="row">
+            <h2 id="screen-title">On stage</h2>
+            <span role="status" id="status" class="badge">Connecting</span>
+          </div>
+          <div class="screen">
+            <div id="empty"><svg aria-hidden="true" viewBox="0 0 40 40"><rect x="4" y="5" width="32" height="23" rx="3"/><path d="M20 28v7m-9 0h18M17 12l8 5-8 5z"/></svg><span>Waiting for a video</span></div>
+            <video id="monitor" playsinline muted loop crossorigin="anonymous" aria-label="Muted stage monitor" hidden></video>
+          </div>
+          <div class="row caption"><span id="current">No video selected</span><span id="clock"></span></div>
+          <div class="actions">
+            <button type="button" id="playback" disabled>Play</button>
+            <button type="button" id="restart" class="secondary" disabled>Restart</button>
+            <button type="button" id="clear" class="secondary danger" disabled>Clear screen</button>
+            <button type="button" id="default-film" class="secondary" hidden>Play Malayalam default</button>
+          </div>
+          <p class="note">The monitor is muted. Playback controls affect everyone watching the stage on this server.</p>
+          <p class="error" role="alert" id="monitor-error"></p>
+        </section>
+        <section class="card" aria-labelledby="source-title">
+          <h2 id="source-title">Choose a video</h2>
+          <fieldset id="editor">
+            <legend>Video source</legend>
+            <div class="switch">
+              <label><input type="radio" name="source" value="upload" id="local" checked><span>Upload file</span></label>
+              <label><input type="radio" name="source" value="link" id="remote"><span>Video link</span></label>
+            </div>
+            <div id="upload-form">
+              <label for="file">MP4 or WebM <span class="subtle">· 100 MB maximum</span></label>
+              <input type="file" id="file" accept="video/mp4,video/webm,.mp4,.webm">
+            </div>
+            <form id="link-form" hidden>
+              <label for="url">Direct HTTPS video link</label>
+              <input type="url" id="url" autocomplete="off" spellcheck="false" placeholder="https://example.org/ceremony.mp4" required>
+              <p class="note">Use a public video that allows playback on other sites (CORS). YouTube and sharing pages won’t work. Visitors can see the URL.</p>
+              <button type="submit" class="secondary" id="check-link">Preview link</button>
+            </form>
+            <div id="preview-wrap" hidden>
+              <div class="row"><span>Private preview</span><button type="button" class="text" id="discard">Remove</button></div>
+              <video id="preview" playsinline muted controls crossorigin="anonymous" aria-label="Video preview"></video>
+            </div>
+            <p class="note" id="draft" role="status">Preview your video before sending it to the stage.</p>
+            <button type="button" class="gold" id="publish" disabled>Send to stage <span aria-hidden="true">→</span></button>
+          </fieldset>
+          <progress id="progress" aria-label="Upload progress" hidden></progress>
+          <p class="note" id="message" role="status"></p>
+          <p class="error" id="error" role="alert"></p>
+        </section>
+      </div>
+    </section>
+  </main>
+  <dialog id="confirm-clear">
+    <h2>Clear the stage screen?</h2>
+    <p>This stops the video for all visitors. To show it again, you’ll need to choose it again.</p>
+    <form method="dialog" class="actions">
+      <button value="cancel" class="secondary" autofocus>Cancel</button>
+      <button value="clear" class="danger">Clear screen</button>
+    </form>
+  </dialog>
+</body>
+</html>

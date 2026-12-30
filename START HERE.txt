@@ -1,0 +1,285 @@
+CampusLive • Play modes and graphics
+Choose Public to play with everyone on the current server. Use Room and
+Create room, then share the same 12 characters with friends on that server.
+Solo Explore uses a separate session in this tab. Reload to switch mode.
+Shared stage playback is common to all modes. The room code is an invitation,
+not a secure login. Rooms expire after 30 minutes without activity.
+Choose Cinematic before entering for richer lighting, higher resolution
+and shadows. This reloads the page. Adaptive uses fewer resources.
+Place 31 now goes to the arches left of the original glass tower.
+These changes are in CampusLive. Falah-Merged is the separate hosted edition.
+
+DARUL FALAH ISLAMIC ACADEMY
+Thaliparamba, Kerala
+Campus Walk  |  First Convocation
+
+PLAY ON THIS COMPUTER
+
+1. If you received a ZIP, right-click it and choose Extract All.
+2. Open the CampusLive folder and double-click Start Campus.cmd.
+   Keep its window open. You need Node.js 22 or newer and a recent browser.
+   The local game works without downloading any packages.
+3. If a browser doesn't open, go to http://127.0.0.1:8061/
+   If the window says that the address is busy, the game may already be open.
+4. Wait for the loading bar, enter a nickname, choose an outfit and enter.
+   Other visitors see this nickname above your avatar and in chat.
+5. Press Esc to pause. Close the server window when you're finished.
+   A new session starts with automatic lighting and a fresh mission.
+
+PLAY ON OTHER COMPUTERS AND PHONES
+
+1. Use the same private 192.168.18.x network as the host PC. Only the
+   host needs the game files. Leave the host awake and connected.
+2. Close the solo game server window before starting the shared game.
+   On the host, double-click Start Shared Campus.cmd to start the game
+   and controller together. Leave that window open. The original
+   Start Campus.cmd is for solo use.
+3. Share the guest address printed in the window. At setup it was
+   http://192.168.18.x:8061/ . This number can change after a reconnect.
+   On the other devices, open that address in Chrome or Edge. Up to 32
+   players can share one campus, watch the stage and ride together.
+4. Windows Firewall needs the private campus exception on the host.
+   To set it up again, open Allow Campus Network.cmd and approve the
+   Windows administrator prompt. It is scoped to TCP 8061 on the private
+   192.168.18.x network for the installed Node.js program. If a school's
+   network separates devices, ask its administrator about device isolation.
+5. Only on the host, open http://127.0.0.1:8061/admin.html and copy the
+   key from admin-key.txt or use Copy Admin Key.cmd. Never paste the
+   key into a guest page. Guests have read-only access to the current
+   video. Use only a trusted private network. Traffic uses HTTP.
+6. To stop sharing, close the shared server window. To reverse the
+   firewall change as well, open Remove Campus Network.cmd on the host.
+   Never forward this port to the internet.
+
+NEW CONTROLS
+
+Choose Places 23. Press E or tap Get chaya, sit beside a blue chair,
+then press Q or tap Drink. V shows your glass in third person.
+Places 34 to 42 offer the buses and trucks. Use R to ride or park.
+Allow extra turning space.
+Places 43 to 45 have quizzes. Press K or tap Quiz. Tap the coin to view
+scores. Earn 10 game coins for each new correct answer, up to 150.
+Keep the same browser, address and nickname for your score. Clearing
+browser storage creates a new player. The host keeps scores in .quiz-data.
+To edit server/questions.json stop the server first. Each question has a
+unique id and four choices numbered 0 to 3. Restart to load your edits.
+At Place 07, the bundled 03 Malayalam video loops. Press F for sound.
+Admin controls can replace or clear it. Play Malayalam default restores it.
+The game shares the video with guests on the private network.
+
+CONTROLS
+
+Arrow keys       Up and Down move forward and back. Left and Right step sideways.
+W A S D          Same movement as the arrows. Hold Shift with either set to run.
+Mouse            Look around. If the cursor is visible, click and drag.
+Space            Jump while standing.
+E                Sit beside an available chair or bench. Press again to stand.
+V                See your outfit or switch back to first person.
+M                Open Places. Select a view to go there.
+T                Open Campus chat. Enter sends a message. Esc closes chat.
+N                Switch between daylight and the illuminated night view.
+H                Resume automatic lighting based on Kerala time.
+X                Switch between the audience and lectern near the stage.
+F                Turn stage sound on or off while a video is available.
+R                Take a free vehicle. Press again to park it.
+Shift            Hold while accelerating forward to boost a vehicle.
+G                Open multiplayer races and view standings or past winners.
+C                Start or stop a swimming challenge in the water.
+B                Switch swimming courses before starting a challenge.
+Esc              Pause and release the mouse.
+
+On a touch screen, drag the left circle to walk and swipe the view to look.
+Use Run, Sit and Jump. Use the camera button to see your outfit. Rotate the
+phone sideways for a wider view. The game reduces distant foliage and
+disables real-time shadows on touch devices. Frame rates depend on the device.
+
+AUTOMATIC LIGHTING
+
+The shared campus follows the host clock in Kerala time. Each morning
+the sky brightens from 5:45 to 7:15 AM and a light mist clears gradually.
+Sunset runs from 5:45 to 7:15 PM. Lamps come on at 6:30 PM and turn off
+at 6:30 AM. This is a daily schedule without a live weather feed.
+Press N or tap the sun or moon to change just your own view. Press H
+or tap Auto beside the clock to return to the daily schedule.
+
+MULTIPLAYER RACES
+
+1. Have at least two people enter the same shared campus with their names.
+2. Press G or tap the flag marked Races. Choose Car race, Bike race or
+   Swim race. The first person to choose an event becomes its host.
+3. Everyone else opens Races and chooses Join race. The host selects
+   Start race when everyone is ready. After five seconds, GO appears.
+4. Drive one 410 m lap through 22 gates in order. Cars run clockwise,
+   bikes run in reverse. Follow the gold arrow and the chevrons on the
+   road. Press W or Up to accelerate and A/D or Left/Right to steer.
+   Hold Shift or the Boost button to go faster on straight sections.
+   Release before a bend. The race car can reach 100 km/h and the
+   race bike can reach 96 km/h.
+   All drivers in the same event use equal-speed race vehicles. They
+   can pass through one another. The usual 15 rides stay available.
+5. For swimming, follow the arrow through seven rings in order. Hold
+   Shift or tap Fast to sprint. Use the same walking and looking controls.
+6. Check the finish banner or open Standings to see the winner's name
+   and time. The server keeps the latest winner for each event until
+   it restarts. Use Back to campus or Leave race to return to your walk.
+
+The server runs one event at a time with 2–4 cars, 2–6 bikes or 2–6
+swimmers. The driving limit is three minutes and the swimming limit is
+two minutes. The timer continues while menus are open. Leaving a race in
+progress counts as a withdrawal. The host role passes to the next player
+if the original host leaves. The two solo swimming courses remain available.
+
+MULTIPLAYER AND CHAT
+
+The online count includes you. A green dot marks a player and a gold dot
+marks a campus character with a fictional name. Move closer to see names
+in crowds. Press V for your own name and outfit. Chat lists the players
+in this session. Each vehicle has one driver and stays where it was parked.
+Players who disconnect leave after about eight seconds. The private server
+keeps player positions and parking locations in memory until it closes.
+Only the Node server supports shared avatars and vehicles. A static or
+Netlify copy runs the walk with local vehicles and no other online avatars.
+
+Open Chat with T or tap Chat. Type a short message and press Enter or tap
+Send. Everyone using this game server can read it with your nickname.
+Use the close button or Esc to return to the walk. A badge shows replies.
+The local chat keeps up to 60 messages for up to 15 minutes in memory,
+and restarting the server clears it. On Netlify, expired messages are
+removed from storage on the next chat request. Do not post passwords or
+personal contact details. Nicknames are chosen by players and can repeat.
+The chat supports text in Malayalam and English. In a room tap Join voice on localhost or HTTPS. Tap Leave voice to disconnect.
+
+TRY THIS WALK
+
+• Go through the blue main entrance and the gold anniversary arch. The
+  outdoor stage is on your left. The stairs are at the left end of the stage
+  as you face it. Walk around the truss, climb the steps and walk in front of
+  the stage chairs to reach the lectern. Places 07 and 19 take you directly
+  to the audience and the lectern.
+• For the masjid, stand on the road facing the blue gate. Walk right to the
+  striped crossing and cross the road to the separate courtyard (05).
+• Choose Pond (24). Walk through the small gate and down the steps.
+  Swimming starts automatically. Hold Shift or tap Fast to swim faster.
+  Swim freely or choose Buoy sprint (5 rings in 45 seconds) or Pond
+  circuit (8 in 75 seconds). On phones tap the course name to switch
+  and tap Start. Follow the gold arrow through each numbered ring.
+  Best times stay in this browser. Follow the Steps arrow to get out.
+• For Chaya Makkani (17), turn right after the blue gate, before the
+  yellow arch. Follow the brick paving alongside the long building. Sit at a red
+  table or walk between the blue chairs to the Tea & Maggi counter (23).
+• Enter Cordoba Library (09). Turn right and walk through the wide opening
+  to the reading area (10). Follow the red carpet to the timber doorway
+  in the far corner by the catalogue desk. This is Conference hall (22).
+  Move beside any armchair and press E to sit. Press E again to stand.
+• Enter through the arches left of the glass tower (31) to the hall veranda (14). The first
+  door is the auditorium (12), followed by the dining hall (13).
+  An interior doorway connects them. Look along the front veranda for
+  the Academic Office (08), stairs (32), Main Office (29) and Digital Hub (30).
+• Find the library (09), computer lab (11) and auditorium (12). Walking in
+  and choosing a destination both count. The library is right of the tower.
+  For the lab take the left stairs at the college and turn right at the
+  landing, then return to the first-floor gallery.
+• Visit Car pickup (20), Bike pickup (21), Trail SUV (25), Mint scooter
+  (26), Sport coupe (27) or Touring bike (28). Press R near the vehicle.
+  Use Up and Down or W and S to drive forward and reverse. Steer with
+  Left and Right or A and D. The dial shows speed in km/h and R for
+  reverse. Hold Shift while driving forward to boost. On a phone, hold
+  Boost while pushing the joystick forward. Release it to slow down.
+  On a phone tap Ride, steer with the joystick, then tap Park. You can
+  drive around the loop or turn through the blue and gold gates. To
+  reach the college, steer right of the audience and follow the open
+  side of the ground. Keep clear of buildings, seats, the pond and the
+  masjid. A vehicle marked In use is available when its driver parks.
+• Views 01, 04 and 16 are aerial views. Use Walk from the entrance or
+  press Up or W to return to the ground.
+
+CONTROL THE STAGE SCREEN
+
+1. Open http://127.0.0.1:8061/admin.html or click Stage admin before
+   entering the game or while paused.
+2. Use the key in admin-key.txt beside Start Campus.cmd. The local server
+   creates this file on first use. Keep the key private. Never share that file.
+3. Either choose a browser-playable MP4 or WebM file up to 100 MB
+   (100,000,000 bytes), or paste a direct HTTPS URL under Video link.
+   Large files take longer to upload and load on each visitor's device.
+   The video must have a finite duration. For a link, the host must allow
+   cross-origin playback (CORS). Use Preview link first. YouTube pages,
+   private sharing links and livestream pages do not work. Use a file
+   upload if you are unsure. Do not use a link containing a secret.
+4. Check the preview and click Send to stage. The monitor is muted.
+   Use Pause, Play, Restart or Clear screen. Lock controls when finished.
+5. Return to the walk, resume and choose Convocation stage (07).
+   The video loops on the 3D screen. Press F or tap Screen sound to listen.
+   The screen checks for changes about every five seconds while nearby.
+   It can take longer to download a large file. Leaving the area mutes it.
+   Anyone able to access the server can see the current screen and its
+   video source. Use footage you have permission to show.
+
+The 127.0.0.1 address on a phone points to the phone itself. Use the guest
+address displayed by Start Shared Campus.cmd to join from a phone.
+The administrator controls the shared video screen. Campus chat is a
+separate text channel for players. The game has no combat.
+
+FILES
+
+Start Campus.cmd           Opens the local game on Windows
+Start Shared Campus.cmd    Opens the private network guest service
+Copy Admin Key.cmd         Copies the host key for pasting into Stage admin
+Allow Campus Network.cmd   Sets the private network firewall exception
+Remove Campus Network.cmd  Reverses the firewall change
+site/index.html            Welcome page, player controls and places
+site/src/                  Three.js world, movement, buildings and stage
+site/assets/               Compressed campus model, crest and artwork
+site/vendor/               Bundled Three.js files and license
+site/admin.html            Stage controls
+server/                    Local server and shared video logic
+netlify/ and netlify.toml  Hosting adapter and configuration
+package*.json              Netlify dependency and lock file
+admin-key.txt              Private local key generated on first start
+.stage-data/               Private server storage generated on first start
+
+The browser builds the revised campus from the compressed base GLB and
+the scene modules in site/src. The separate Convocation.glb and Blender
+project are editable snapshots. Editing them will not change this game
+automatically. The game adds interaction, lighting and video at runtime.
+
+HOSTING LATER
+
+This package has not been published. Keep it local until you decide to
+share the model and stage. Use the clean ZIP as the starting point.
+When you're ready to make it available to others, the included Netlify
+configuration uses a Function and Netlify Blobs for the stage.
+
+1. Extract a fresh copy of the ZIP. Put the CONTENTS of CampusLive in the
+   root of a private Git repository. Keep .gitignore. Exclude admin-key.txt,
+   .stage-data, node_modules and all .env files. Check the files before
+   uploading. A private source repository does not make a deployed site private.
+2. In Netlify, import the repository. Use the folder containing netlify.toml
+   as the base. Publish directory is site. Functions are in netlify/functions.
+   The site needs the Functions deployment for screen controls to work.
+3. Set a long unique random ADMIN_KEY in Netlify's environment variables,
+   available to Functions. Keep it separate from your local key and source.
+4. Deploy only when ready to share. Check the new site's /admin.html and
+   try a short authorized clip. Use the hosted key. Test playback on a
+   second device with the same site address. Local uploads stay on this PC.
+5. Review the current usage allowance before sharing widely. Model downloads,
+   chat updates, playback requests and video use hosting resources.
+   https://www.netlify.com/pricing/
+   https://docs.netlify.com/build/functions/overview/
+   https://docs.netlify.com/build/data-and-storage/netlify-blobs/
+
+MODEL NOTES
+
+The four night clips WA0087 through WA0090 show the floodlights, three
+screen sections, white stage seating, blue audience chairs, technical desk,
+strings of gold lights and anniversary display. The supplied front image
+guides the main college façade. The tour at 2:12–2:17 shows the library,
+catalogue desk and conference hall entrance. Clip WA0003 shows the roof,
+gallery, tables, chairs, string lights and tea stall at Chaya Makkani.
+The marked plan places the long building behind Chaya Makkani and the
+pond beside the masjid across the road on the right. Dimensions, pond
+depth, adjoining building details, hidden parts of the tea stall and the
+hall layout are estimates. Collision covers the main walls, stairs, vehicles
+and large furniture. Some decorative objects and individual chairs are
+passable. Locations, guests and outfits are stylized.
+

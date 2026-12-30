@@ -1,0 +1,121 @@
+import {createHash, randomUUID} from 'node:crypto';
+import {mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {nearSpot} from '../site/src/quiz-spots.js';
+
+// The question bank stays outside the served site. IDs survive edits to the
+// text, choice order or station, so moving a question cannot pay twice.
+const bankFile = new URL('./questions.json', import.meta.url);
+const reward = 10;
+const isChoice = n => Number.isInteger(n) && n >= 0 && n < 4;
+const text = s => typeof s === 'string' && s.trim().length > 0;
+function loadBank() {
+  const rows = JSON.parse(readFileSync(bankFile, 'utf8').replace(/^\uFEFF/, ''));
+  const bank = new Map();
+  for (const q of rows) {
+    if (!text(q.id) || bank.has(q.id) || ![43, 44, 45].includes(q.station) ||
+        !text(q.prompt) || !Array.isArray(q.choices) || q.choices.length !== 4 ||
+        !q.choices.every(text) || new Set(q.choices).size !== 4 || !isChoice(q.answer)) {
+      throw Error('Invalid quiz question');
+    }
+    bank.set(q.id, q);
+  }
+  return bank;
+}
+
+function loadScores(file) {
+  let records;
+  try {
+    records = JSON.parse(readFileSync(file, 'utf8'));
+  } catch (err) {
+    if (err.code === 'ENOENT') return new Map();
+    throw err;
+  }
+  const scores = new Map();
+  if (!Array.isArray(records)) throw Error('Invalid score file');
+  for (const {player, name, awarded} of records) {
+    if (!/^[a-f0-9]{64}$/.test(player) || scores.has(player) || !text(name) ||
+        !Array.isArray(awarded) || !awarded.every(text)) throw Error('Invalid score record');
+    scores.set(player, {name, awarded: new Set(awarded)});
+  }
+  return scores;
+}
+
+function saveScores(folder, file, scores) {
+  mkdirSync(folder, {recursive: true, mode: 0o700});
+  const records = Array.from(scores, ([player, {name, awarded}]) =>
+    ({player, name, awarded: [...awarded]}));
+  const temp = resolve(folder, randomUUID() + '.tmp');
+  try {
+    writeFileSync(temp, JSON.stringify(records), {mode: 0o600, flag: 'wx', flush: true});
+    renameSync(temp, file);
+  } catch (err) {
+    try { unlinkSync(temp); } catch { /* No file was created. */ }
+    throw err;
+  }
+}
+
+// Called synchronously from the single shared campus room. Only the server
+// grades answers and derives balances from the set of awarded question IDs.
+export function createQuiz(site,room='') {
+  const memory = process.env.CAMPUS_TEST_QUIZ === '1';
+  const folder = resolve(site, '..', '.quiz-data',room);
+  const file = resolve(folder, 'scores.json');
+  let bank, scores;
+  try {
+    bank = loadBank();
+    scores = memory ? new Map() : loadScores(file);
+  } catch {
+    // Never replace an unreadable score file with an empty one.
+    return () => ({coins: 0, leaders: [], error: 'Quiz unavailable. Check the questions and scores on the host PC.'});
+  }
+  return function quiz({key, action, state}) {
+    if (typeof key !== 'string' || !/^[a-f0-9]{32}$/.test(key)) {
+      return {coins: 0, leaders: [], error: 'Rejoin the campus to use the quiz.'};
+    }
+    const player = createHash('sha256').update(key).digest('hex');
+    const balance = record => (record?.awarded.size || 0) * reward;
+    function reply(fields = {}) {
+      const leaders = Array.from(scores.values(), record =>
+        ({name: record.name, coins: balance(record)}));
+      leaders.sort((a,b) => b.coins - a.coins || a.name.localeCompare(b.name));
+      return {coins: balance(scores.get(player)), leaders, ...fields};
+    }
+    if (action?.type === 'scores') return reply();
+    if (action?.type !== 'open' && action?.type !== 'answer') {
+      return reply({error: 'Unknown quiz action.'});
+    }
+    const {station, id, choice} = action;
+    if (![43, 44, 45].includes(station) || !state || !text(state.name) ||
+        state.vehicle || state.pose === 'ride' ||
+        ![state.x, state.y, state.z].every(Number.isFinite) ||
+        nearSpot({x: state.x, z: state.z, floor: state.y})?.id !== station) {
+      return reply({error: 'Walk up to this quiz point to play.'});
+    }
+    function questions() {
+      const won = scores.get(player)?.awarded;
+      return [...bank.values()].filter(q => q.station === station)
+        .map(q => ({id: q.id, prompt: q.prompt, choices: [...q.choices], done: !!won?.has(q.id)}));
+    }
+    if (action.type === 'open') return reply({questions: questions()});
+    const q = bank.get(id);
+    if (!q || q.station !== station || !isChoice(choice)) {
+      return reply({questions: questions(), error: 'Choose a question and one of its four answers.'});
+    }
+    const correct = choice === q.answer;
+    const previous = scores.get(player);
+    let awarded = 0;
+    if (correct && !previous?.awarded.has(id)) {
+      const next = new Map(scores);
+      next.set(player, {name: state.name, awarded: new Set(previous?.awarded).add(id)});
+      try {
+        if (!memory) saveScores(folder, file, next);
+      } catch {
+        return reply({questions: questions(), error: 'Coins could not be saved. Please try again.'});
+      }
+      scores = next;
+      awarded = reward;
+    }
+    return reply({questions: questions(), correct, awarded});
+  };
+}

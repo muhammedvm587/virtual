@@ -1,0 +1,468 @@
+import * as T from 'three';
+import { createWorld } from './world.js';
+import { createPerson } from './people.js';
+import { places, goals, locate, airborne, pickups } from './tour.js';
+import { roadHeight } from './roads.js';
+import { createChat } from './chat.js';
+import { raceClub } from './racing.js';
+import { createMinimap } from './minimap.js';
+import {chooseMode,modeLabel} from './modes.js';
+import { atCounter } from './districts.js';
+import { createQuiz } from './quiz.js';
+import { nearSpot } from './quiz-spots.js';
+
+const get=id=>document.getElementById(id);
+const app=get('app'), canvas=get('world'), map=get('places'), outfits=get('outfits');
+if(location.protocol==='http:' && !['127.0.0.1','localhost'].includes(location.hostname)){
+  document.querySelector('a.admin')?.remove();
+}
+const touch=matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints>0;
+app.classList.toggle('touch',touch);
+const active=()=>app.dataset.mode==='playing';
+const locked=()=>document.pointerLockElement===canvas;
+const chat=createChat({active,onOpen(){
+  player.resetInput();drag=null;thumb=null;changing=true;
+  get('stick').firstElementChild.style.transform='';
+  stopDrive();
+  if(locked())document.exitPointerLock();
+},onClose(){
+  if(!active())return;
+  last=performance.now();
+  if(!touch && !world.overview && !locked()){
+    try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{}
+  }
+}});
+const received=new Set();
+const keys=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight']);
+let world,player,races,name='',style='student',started=false,area=0,anchor,changing=true;
+const quiz=createQuiz({request:body=>world.network.quiz(body),pause,resume,active,notify});
+const station=()=>world.overview || races.competing || world.rides.active || player.seated || player.swimming ? undefined : nearSpot(player);
+let paintMap,frame,last,hideNotice,drag=null,thumb=null,sound=false;
+const update=(node,value)=>{if(node.textContent!==value)node.textContent=value};
+function notify(message,delay=4300){
+  clearTimeout(hideNotice);
+  const toast=get('toast');toast.hidden=false;toast.textContent=message;
+  hideNotice=setTimeout(()=>toast.hidden=true,delay);
+}
+
+// Draw a full-length preview of exactly the same model used for walking.
+let preview;
+function showOutfit(choice){
+  style=choice;
+  for(const button of document.querySelectorAll('[data-outfit]'))
+    button.setAttribute('aria-pressed',button.dataset.outfit===choice);
+  if(!preview){
+    const camera=new T.PerspectiveCamera(32,392/580,.05,20);
+    camera.position.set(.1,1.1,3.68);camera.lookAt(0,.89,0);
+    const scene=new T.Scene();
+    const light=new T.DirectionalLight(0xffe8ce,2.18);
+    light.position.set(3,5,4);
+    scene.add(light,new T.HemisphereLight(0xf2faff,0xffdfcb,2.03));
+    const renderer=new T.WebGLRenderer({canvas:get('portrait'),antialias:true,alpha:true});
+    const cache=new Map();
+    preview=outfit=>{
+      if(!cache.has(outfit))cache.set(outfit,createPerson(outfit));
+      const model=cache.get(outfit);model.rotation.y=.32;
+      scene.add(model);renderer.render(scene,camera);scene.remove(model);
+    };
+  }
+  preview(choice);
+}
+function wardrobe(){
+  outfits.showModal();showOutfit(style);
+}
+get('nickname').oninput=e=>e.target.setCustomValidity('');
+get('welcome').onsubmit=e=>{
+  e.preventDefault();
+  name=get('nickname').value.trim();
+  if(!name){
+    get('nickname').setCustomValidity('Enter your name to continue.');
+    get('nickname').reportValidity();return;
+  }
+  chooseMode(e.submitter?.value||'public',wardrobe);
+};
+for(const button of document.querySelectorAll('[data-outfit]'))
+  button.onclick=()=>showOutfit(button.dataset.outfit);
+get('enter').onclick=()=>{
+  outfits.close();
+  world.outfit(style);
+  if(!started){
+    started=true;
+    get('welcome').hidden=true;get('resume').hidden=false;
+    get('title').textContent='Walk paused';
+    travel(6);
+    chat.start(name);
+    notify('Welcome, '+name+'. '+(touch?'Use the joystick to walk and swipe to look.':'Walk with the arrow keys or WASD. Press M for places or V to see your outfit.'),6500);
+  }else{resume();notify('Outfit changed. '+(touch?'Tap the camera to switch views.':'Press V to switch views.'))}
+  get('session-label').textContent=modeLabel();
+  world.network.join(name,style);
+  quiz.refresh();
+};
+get('edit').onclick=wardrobe;
+function arrive(id,force=false){
+  if(id===area && !force)return;
+  area=id;
+  const [title,info]=places[id-1];
+  update(get('location'),title);
+  const milestone=goals.includes(id) && !received.has(id);
+  if(milestone)received.add(id);
+  const complete=received.size===goals.length;
+  update(get('mission'),complete?'Mission complete ✓':'Mission   '+received.size+' / 3');
+  if(milestone && complete)notify('Mission complete, '+name+'! You found the library, computer lab and auditorium.',6500);
+  else notify((milestone?'Found '+title+'! ':'')+info);
+}
+function travel(id){
+  if(boarding || races?.competing)return;
+  if(world.rides.active && !leaveRide())return;
+  if(map.open)map.close();
+  world.visit(id);
+  world.swim.step(0);
+  anchor={x:player.x,z:player.z};
+  app.classList.toggle('air',airborne.has(id));
+  get('land').hidden=!world.overview;
+  if(world.overview)get('seat-hint').hidden=true;
+  get('view').hidden=!!world.overview;
+  arrive(id,true);
+  changing=true;
+  if(!active())resume();
+}
+function leaveRide(){
+  const v=world.rides.active;
+  const position=world.rides.exit();
+  if(!position){notify('Move a little farther away to park.');return false}
+  player.spawn(position.x,position.z,roadHeight,position.yaw,-.16);
+  world.network.park(v);
+  app.classList.remove('riding');
+  changing=true;anchor=null;
+  return true;
+}
+let boarding=false;
+async function ride(){
+  if(boarding || races.competing)return;
+  if(world.rides.active){leaveRide();return}
+  if(player.seated || player.air)return;
+  const v=world.rides.near(player.x,player.z);
+  if(!v){notify('Choose a free vehicle in Places, then move close to it.');return}
+  boarding=true;
+  const seat=await world.network.claim(v);
+  boarding=false;
+  if(!seat || !active() || Math.hypot(player.x-seat.x,player.z-seat.z)>Math.max(4.5,v.length*.72+1.6) || !world.rides.mount(v,style,seat)){
+    notify('This ride is unavailable. Choose another vehicle in Places.');return;
+  }
+  player.spawn(v.x,v.z,roadHeight,v.yaw,0);
+  app.classList.add('riding');changing=true;
+  anchor={x:v.x,z:v.z};
+  arrive([...pickups].find(([,item])=>item.id===v.id)[0]);
+  notify(touch?'Push the joystick forward and hold Boost to speed up.':'W/S to drive • A/D to steer • Hold Shift to boost • R to park',4000);
+}
+get('ride').onclick=ride;
+const boostButton=get('boost'),dial=get('speedometer'),speedFill=get('speed-fill');
+let boostPointer=null;
+function stopDrive(){
+  boostPointer=null;
+  if(world.rides.active)Object.assign(world.rides.active,{speed:0,boosting:false});
+}
+boostButton.onpointerdown=e=>{
+  if(e.button!==0 || !active() || !world.rides.active || boostPointer!==null)return;
+  advance();boostPointer=e.pointerId;
+  boostButton.setPointerCapture(e.pointerId);
+};
+boostButton.onpointerup=boostButton.onpointercancel=boostButton.onlostpointercapture=e=>{
+  if(e.pointerId!==boostPointer)return;
+  if(active())advance();
+  boostPointer=null;
+};
+boostButton.oncontextmenu=e=>e.preventDefault();
+function speedometer(v){
+  if(!v){boostPointer=null;return}
+  const kmh=Math.round(Math.abs(v.speed)*3.6);
+  const boosted=!!v.boosting && v.speed>0 && !races.locked;
+  update(get('speed-number'),String(kmh));
+  update(get('gear'),v.speed<-.01?'R':'D');
+  const offset=String(100-Math.min(100,Math.round(100*Math.abs(v.speed)/v.boostSpeed)));
+  if(speedFill.style.strokeDashoffset!==offset)speedFill.style.strokeDashoffset=offset;
+  if(dial.classList.contains('boosted')!==boosted){
+    dial.classList.toggle('boosted',boosted);
+    boostButton.setAttribute('aria-pressed',String(boosted));
+  }
+}
+function displayClock(){
+  const {clock,mode,phase}=world.climate;
+  const auto=mode==='auto',dark=world.night;
+  const label=dark?'Switch to day':'Switch to night';
+  for(const button of [get('sky'),get('time')]){
+    button.title=label+' (N)';button.setAttribute('aria-label',label);
+    button.firstChild.nodeValue=dark?'☀':'☾';
+  }
+  get('time').querySelector('span').textContent=auto?'Auto · '+phase:dark?'Day':'Night';
+  get('auto-time').hidden=auto;
+  const clockButton=get('campus-time');
+  clockButton.textContent=auto?phase+' · '+clock:'Auto · '+clock;
+  clockButton.title=auto?'Following Kerala time. Tap to change lighting.':'Resume automatic Kerala time (H)';
+  clockButton.classList.toggle('manual',!auto);
+}
+function lighting(){
+  if(!world)return;
+  world.toggleTime();displayClock();
+  if(active())notify('Manual '+world.climate.phase.toLowerCase()+' view. '+(touch?'Tap Auto to follow campus time.':'Press H to follow campus time.'),2800);
+}
+function automatic(){
+  if(!world)return;
+  world.syncTime(true);displayClock();
+  if(active())notify('Automatic lighting · '+world.climate.clock+' in Kerala',2600);
+}
+get('sky').onclick=get('time').onclick=lighting;
+get('auto-time').onclick=automatic;
+get('campus-time').onclick=()=>world.climate.mode==='auto'?lighting():automatic();
+function syncClock(){
+  if(world && !document.hidden && world.syncTime())displayClock();
+}
+document.addEventListener('visibilitychange',syncClock);
+get('time').hidden=true;
+function destinations(){
+  if(races.competing){races.open();return}
+  if(active())pause();
+  get('quest').textContent=received.size===3?'Mission complete. You found all three places.':
+    'Find the library, computer lab and auditorium. You have found '+received.size+' of 3.';
+  const grid=get('destinations');grid.replaceChildren();
+  places.forEach(([label],i)=>{
+    const id=i+1,b=document.createElement('button'),n=document.createElement('span');
+    b.dataset.place=id;
+    n.textContent=received.has(id)?'✓':String(id).padStart(2,'0');
+    b.classList.toggle('done',received.has(id));
+    const pick=pickups.get(id);
+    const busy=pick && world.rides.vehicles.find(v=>v.id===pick.id)?.occupied;
+    b.append(n,label+(airborne.has(id)?' ↗':'')+(busy?' · In use':''));
+    if(busy)b.disabled=true;
+    b.onclick=()=>travel(id);
+    grid.append(b);
+  });
+  map.showModal();map.scrollTop=0;
+}
+function advance(){
+  const now=performance.now();
+  const dt=Math.min(.29,Math.max(0,(now-last)/1000));
+  last=now;
+  if(boarding || races.locked)return;
+  if(world.rides.active){
+    const v=world.rides.active;
+    if(v.speed || player.keys.size || player.stick.x || player.stick.z){
+      world.rides.step(dt,player.keys,player.stick,boostPointer!==null);
+      Object.assign(player,{x:v.x,z:v.z,yaw:v.yaw,speed:v.speed,pitch:0});
+      changing=true;
+    }
+  }else if(!world.overview && player.step(dt))changing=true;
+  if(!races.competing)world.swim.step(dt);
+}
+function teaAction(){
+  if(world.rides.active || world.overview || races.competing || player.swimming || player.sipping)return;
+  if(!player.chaya){
+    if(!atCounter(player))return;
+    player.chaya=true;
+    notify(touch?'Chaya is free. Tap Sit beside a chair, then Drink.':'Chaya is free. Press E near a chair to sit, then Q to drink.');
+  }else{
+    player.sipping=true;
+    setTimeout(()=>{
+      player.chaya=player.sipping=false;
+      changing=true;
+    },2000);
+  }
+  changing=true;
+}
+const tea=get('tea');
+tea.onclick=teaAction;
+function tick(){
+  if(!active())return;
+  advance();
+  races.paint();
+  quiz.update(station());
+  paintMap(player,world.network.positions(),world.rides.vehicles);
+  speedometer(world.rides.active);
+  if(changing && !world.overview){
+    if(anchor && Math.hypot(anchor.x-player.x,anchor.z-player.z)>1.55)anchor=null;
+    if(!anchor && !world.rides.active && !races.competing)arrive(locate(player.x,player.floor,player.z));
+    const seated=!!player.seated;
+    update(get('sit'),seated?'Stand':'Sit');
+    get('run').setAttribute('aria-pressed',player.run);
+    get('seat-hint').hidden=!seated && !player.candidate();
+    update(get('seat-hint'),seated?'E   Stand':'E   Sit');
+  }
+  const vehicle=world.rides.active || world.rides.near(player.x,player.z);
+  if(world.rides.active || player.swimming || races.competing)player.chaya=false;
+  tea.hidden=world.overview || races.competing || world.rides.active || player.swimming || (!player.chaya && !atCounter(player));
+  if(!tea.hidden){
+    tea.disabled=!!player.sipping;
+    update(tea,player.sipping?'Drinking…':player.chaya?(touch?'Drink':'Q   Drink chaya'):(touch?'Get chaya':'E   Get chaya'));
+  }
+  get('ride').hidden=races.competing || !vehicle || !!world.overview;
+  if(vehicle)update(get('ride'),(touch?'':'R   ')+(world.rides.active?'Park':'Ride '+vehicle.label));
+  const onStage=area===19;
+  get('stage').hidden=races.competing || world.overview || (!onStage && area!==7);
+  update(get('stage'),(touch?'':'X   ')+(onStage?'Audience':'On stage'));
+  const status=world.tick(last,true,changing);changing=false;
+  sound=status.available;
+  get('audio').hidden=!sound;
+  if(sound)update(get('audio'),(touch?'':'F   ')+(status.sound?'Mute screen':'Screen sound')+(status.playing?'':' · Paused'));
+  frame=requestAnimationFrame(tick);
+}
+function pause(){
+  if(!active())return;
+  app.dataset.mode='paused';
+  cancelAnimationFrame(frame);
+  stopDrive();
+  player.resetInput();drag=null;thumb=null;
+  get('stick').firstElementChild.style.transform='';
+  world.tick(performance.now(),false,true);
+  if(locked())document.exitPointerLock();
+}
+function resume(){
+  if(active() || !started || document.querySelector('dialog[open]'))return;
+  app.dataset.mode='playing';
+  document.activeElement?.blur();
+  if(!touch && !world.overview && canvas.requestPointerLock && !locked()){
+    try{canvas.requestPointerLock()?.catch(()=>{})}catch{}
+  }
+  changing=true;last=performance.now();
+  frame=requestAnimationFrame(tick);
+}
+function action(code){
+  if(code==='KeyT'){chat.open();return}
+  if(code==='KeyN'){lighting();return}
+  if(code==='KeyH'){automatic();return}
+  if(code==='KeyG'){races.open();return}
+  if(races.competing && !['KeyV','Escape','KeyM'].includes(code))return;
+  if(code==='KeyX' && (area===7 || area===19)){travel(area===19?7:19);return}
+  if(code==='KeyM'){destinations();return}
+  if(code==='KeyK'){quiz.open(station());return}
+  if(code==='Escape'){pause();return}
+  if(code==='KeyR' && !world.overview){ride();return}
+  if(world.rides.active)return;
+  if(player.swimming){
+    if(code==='KeyC'){world.swim.start();changing=true;return}
+    if(code==='KeyB'){world.swim.choose();return}
+    if(code==='Space' || code==='KeyE')return;
+  }
+  if(world.overview){
+    if(code==='KeyW' || code==='ArrowUp' || code==='Space')travel(6);
+    return;
+  }
+  if(code==='KeyV')notify(world.toggleCamera()?'Third-person view':'First-person view',1800);
+  if(code==='KeyF' && sound)world.screen.toggle();
+  if(code==='Space')player.jump();
+  if((code==='KeyQ' && player.chaya) || (code==='KeyE' && !player.chaya && atCounter(player)))teaAction();
+  else if(code==='KeyE' && !player.sit())notify('Move closer to a bench or chair to sit.',2600);
+  changing=true;
+}
+document.addEventListener('pointerlockchange',()=>{
+  if(!locked() && active() && !world.overview && !chat.visible)pause();
+  if(locked() && !active())document.exitPointerLock();
+});
+window.addEventListener('keydown',e=>{
+  if(!active() || chat.visible || e.ctrlKey || e.metaKey || e.altKey)return;
+  if(keys.has(e.code) || ['Space','Escape','KeyM','KeyE','KeyF','KeyV','KeyN','KeyH','KeyX','KeyR','KeyT','KeyC','KeyB','KeyG','KeyQ','KeyK'].includes(e.code)){
+    e.preventDefault();
+    if(e.repeat)return;
+    advance();
+    if(keys.has(e.code) && !world.overview)player.keys.add(e.code);
+    else action(e.code);
+  }
+});
+window.addEventListener('keyup',e=>{
+  if(active() && player.keys.has(e.code)){
+    advance();player.keys.delete(e.code);
+  }
+});
+document.addEventListener('mousemove',e=>{
+  if(active() && !chat.visible && locked()){
+    player.look(e.movementX,e.movementY);changing=true;
+  }
+});
+canvas.onpointerdown=e=>{
+  if(!active() || chat.visible || locked() || e.button!==0 || drag || world.overview===16)return;
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY};
+  canvas.setPointerCapture(e.pointerId);
+};
+canvas.onpointermove=e=>{
+  if(!active() || locked() || e.pointerId!==drag?.id)return;
+  const speed=e.pointerType==='touch'?2.9:1.45;
+  player.look((e.clientX-drag.x)*speed,(e.clientY-drag.y)*speed);
+  drag.x=e.clientX;drag.y=e.clientY;changing=true;
+};
+canvas.onlostpointercapture=e=>{if(e.pointerId===drag?.id)drag=null};
+const stick=get('stick');
+stick.onpointerdown=e=>{
+  if(thumb!==null || !active())return;
+  thumb=e.pointerId;stick.setPointerCapture(thumb);
+  stick.onpointermove(e);
+};
+stick.onpointermove=e=>{
+  if(thumb!==e.pointerId || !active())return;
+  advance();
+  const r=stick.getBoundingClientRect(),rad=r.width*.34;
+  const dx=e.clientX-r.left-r.width/2,dz=e.clientY-r.top-r.height/2;
+  const len=Math.max(rad,Math.hypot(dx,dz));
+  player.stick.x=dx/len;player.stick.z=dz/len;
+  stick.firstElementChild.style.transform='translate('+dx/len*rad+'px,'+dz/len*rad+'px)';
+};
+stick.onlostpointercapture=e=>{
+  if(e.pointerId!==thumb)return;
+  advance();thumb=null;player.stick.x=player.stick.z=0;stick.firstElementChild.style.transform='';
+};
+for(const [id,code] of [['sit','KeyE'],['jump','Space'],['view','KeyV'],['audio','KeyF'],['seat-hint','KeyE']])
+  get(id).onclick=()=>action(code);
+get('run').onclick=()=>{if(!player.seated){player.run=!player.run;changing=true}};
+get('land').onclick=()=>travel(6);
+get('stage').onclick=()=>action('KeyX');
+get('map').onclick=get('mission').onclick=get('paused-map').onclick=get('minimap-open').onclick=destinations;
+get('start').onclick=resume;
+get('pause').onclick=pause;
+window.addEventListener('blur',pause);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+get('help').onclick=()=>get('instructions').showModal();
+get('retry').onclick=()=>location.reload();
+get('fullscreen').hidden=!document.fullscreenEnabled;
+get('fullscreen').onclick=async()=>{
+  try{
+    if(document.fullscreenElement)await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  }catch{get('fullscreen').hidden=true}
+};
+document.addEventListener('fullscreenchange',()=>{
+  const full=!!document.fullscreenElement;
+  get('fullscreen').title=full?'Exit full screen':'Full screen';
+  get('fullscreen').setAttribute('aria-label',get('fullscreen').title);
+  get('expand-icon').setAttribute('d',full?'M8 3v6H3M21 9h-5V3M16 21v-6h5M3 15h5v6':'M3 9V4h5M16 4h5v5M21 15v5h-5M8 20H3v-5');
+});
+function progress(value,message){
+  get('meter').value=value;
+  update(get('status'),message+' · '+value+'%');
+}
+export function currentView(){
+  if(!player)return null;
+  const {x,z,yaw,pitch,eye,speed,air,seated,floor}=player;
+  return {x,z,yaw,pitch,y:eye,speed,air,floor,seated:seated?.label,area,third:world.third,screen:sound,found:received.size,
+    riding:world.rides.active?.type,vehicle:world.rides.active?.id,night:world.night,
+    boosting:!!world.rides.active?.boosting,kmh:Math.round(Math.abs(world.rides.active?.speed||0)*3.6),
+    swimming:player.swimming,challenge:world.swim.status,online:world.network.count,race:races.status,climate:world.climate};
+}
+if(location.protocol!=='file:'){
+  createWorld(canvas,progress,notify).then(result=>{
+    world=result;player=world.player;
+    races=raceClub(world,{pause,resume,style:()=>style,refresh(){changing=true},
+      park:()=>!boarding && (!world.rides.active || leaveRide()),
+      arrival(){anchor=null;arrive(locate(player.x,player.floor,player.z),true)}});
+    paintMap=createMinimap(get('minimap'),world.topView());
+    world.tick(performance.now(),false,true);
+    progress(100,'Ready');
+    app.dataset.mode='ready';
+    displayClock();get('time').hidden=false;
+    setInterval(syncClock,5000);
+    get('load').hidden=true;get('welcome').hidden=false;
+  }).catch(error=>{
+    console.error('Campus startup failed',error);
+    app.dataset.mode='error';get('meter').hidden=true;get('retry').hidden=false;
+    get('status').textContent=/webgl/i.test(error.message)?
+      '3D graphics are unavailable. Enable graphics acceleration in Chrome or Edge, then reopen your browser.':
+      'Campus could not load. Use a recent browser and launch Start Campus.cmd from the extracted folder.';
+  });
+}

@@ -1,0 +1,7 @@
+node_modules/
+.netlify/
+.stage-data/
+.quiz-data/
+admin-key.txt
+.env
+.env.*

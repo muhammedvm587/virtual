@@ -1,0 +1,197 @@
+import { randomUUID } from 'node:crypto';
+import { createQuiz } from './quiz.mjs';
+import { fleet } from '../site/src/roads.js';
+import { canDrive } from '../site/src/drive-zone.js';
+import { visitors } from '../site/src/visitors.js';
+import { validDrive } from '../site/src/drive-rules.js';
+import { createRaces, raceVehicle } from './races.mjs';
+
+const rooms = new Map();
+const maxPlayers = 32, lifetime = 8000, maxBytes = 16384;
+const outfits = new Set(['student', 'visitor', 'shaikh', 'usthad']);
+const poses = new Set(['stand', 'walk', 'jump', 'sit', 'swim', 'ride']);
+const vehicleIds = new Set(fleet.map(v => v.id));
+const inside = (v, low, high) => Number.isFinite(v) && v >= low && v <= high;
+const heading = yaw => Math.atan2(Math.sin(yaw), Math.cos(yaw));
+
+function reply(data, status = 200) {
+  return Response.json(data, { status, headers: {
+    'Cache-Control': 'private, no-store',
+    'Cross-Origin-Resource-Policy': 'same-origin',
+  } });
+}
+const fail = (status, error) => reply({ error }, status);
+
+async function readUpdate(request) {
+  const type = request.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+  if (type !== 'application/json') return fail(415, 'Send JSON player data.');
+  if (Number(request.headers.get('content-length')) > maxBytes) return fail(413, 'Update too large.');
+  if (!request.body) return fail(400, 'Missing player update.');
+  const chunks = [];
+  let size = 0, data;
+  try {
+    for await (const chunk of request.body) {
+      size += chunk.byteLength;
+      if (size > maxBytes) return fail(413, 'Update too large.');
+      chunks.push(chunk);
+    }
+    data = JSON.parse(Buffer.concat(chunks, size).toString('utf8'));
+  } catch {
+    return fail(400, 'Invalid JSON update.');
+  }
+  if (typeof data?.token !== 'string' || !/^[a-f0-9]{32}$/.test(data.token)) {
+    return fail(400, 'Invalid player token.');
+  }
+  const { token, raceAction, outfit, x, y, z, yaw, speed, pose, vehicle = null } = data;
+  // Race replicas disappear when the event ends. They have no parking
+  // position in the ordinary fleet.
+  const parked = raceVehicle(data.parked?.id) ? null : data.parked;
+  if (parked != null && (!vehicleIds.has(parked.id) || !Number.isFinite(parked.yaw)
+      || !Number.isFinite(parked.x) || !Number.isFinite(parked.z) || !canDrive(parked.x, parked.z))) {
+    return fail(400, 'Invalid parking location.');
+  }
+  if (data.leave === true) return { token, parked, leave: true };
+  const name = typeof data.name === 'string'
+    ? data.name.replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu, ' ').trim() : '';
+  if (!name || [...name].length > 28 || !outfits.has(outfit) || !poses.has(pose)) {
+    return fail(400, 'Invalid name, outfit or pose.');
+  }
+  if (!inside(x, -105, 105) || !inside(y, -8, 18) || !inside(z, -110, 75)
+      || !inside(speed, -40, 40) || !Number.isFinite(yaw)) {
+    return fail(400, 'Invalid player position.');
+  }
+  if (!raceVehicle(vehicle) &&
+      (vehicle === null ? pose === 'ride' : pose !== 'ride' || !vehicleIds.has(vehicle) || !canDrive(x, z))) {
+    return fail(400, 'Invalid ride.');
+  }
+  const chaya = data.chaya === true && !vehicle && pose !== 'swim';
+  return { token, parked, raceAction, voice:data.voice,quizAction:data.quizAction, quizKey:data.quizKey, state: { name, outfit, x, y, z, yaw: heading(yaw), speed, pose, vehicle,
+    chaya, sipping: chaya && data.sipping === true } };
+}
+
+// Both local listeners serve the same canonical site. Only public player IDs
+// enter snapshots. Tokens, timers and rate limits belong to the session map.
+export function localPlayers(site,room="") {
+  if (!room && rooms.has(site)) return rooms.get(site);
+  const sessions = new Map();
+  const grade = createQuiz(site,room);
+  const races = createRaces();
+  const fleetState = new Map(fleet.map(({ id, x, z, yaw }) =>
+    [id, { id, x, z, yaw, speed: 0, owner: null, outfit: null }]));
+
+  function valid(vehicle,next){
+    const people=visitors(Date.now());
+    for(const s of sessions.values())if(s.player && s.id!==vehicle.owner && !s.competing)people.push(s.player);
+    return validDrive(vehicle,next,fleetState.values(),people);
+  }
+  function park(player, parked) {
+    const vehicle = fleetState.get(player?.vehicle);
+    if (!vehicle || vehicle.owner !== player.id) return;
+    if (parked?.id === vehicle.id && valid(vehicle,parked)) {
+      vehicle.x = parked.x;
+      vehicle.z = parked.z;
+      vehicle.yaw = heading(parked.yaw);
+    }
+    vehicle.speed = 0;
+    vehicle.owner = vehicle.outfit = null;
+  }
+
+  function remove(token, parked) {
+    const session = sessions.get(token);
+    if (!session) return;
+    clearTimeout(session.timer);
+    park(session.player, parked);
+    races.remove(session.id);
+    sessions.delete(token);
+  }
+
+  // No await between checking a seat, committing an owner and taking a
+  // snapshot. Two simultaneous requests cannot both win the same ride.
+  function update({ token, state, leave, parked, raceAction, quizAction, quizKey, voice }) {
+    if (leave) {
+      remove(token, parked);
+      return reply({ left: true });
+    }
+    const now = performance.now();
+    let session = sessions.get(token);
+    if (!session) {
+      if (sessions.size >= maxPlayers) return fail(503, 'Campus is full. Try again shortly.');
+      session = { id: randomUUID(), at: now, credit: 8 };
+      sessions.set(token, session);
+    }
+    // Allow short bursts after a pause, with a sustained limit of 15 Hz.
+    session.credit = Math.min(8, session.credit + (now - session.at) * .015);
+    session.at = now;
+    if (session.credit < 1) return fail(429, 'Wait briefly before the next update.');
+    session.credit--;
+    const { id, player } = session;
+    const event = races.update(id, state, raceAction);
+    const competing = races.has(id);
+    if (competing || session.competing || raceVehicle(state.vehicle)) {
+      // Preserve the last valid pedestrian position. Race controls cannot
+      // simultaneously drive, park or claim a public vehicle.
+      const home = player && !player.vehicle ? player : !state.vehicle ? state
+        : { x: 0, y: .04, z: 8.3, yaw: 0 };
+      state = { name: state.name, outfit: state.outfit, x: home.x, y: home.y, z: home.z,
+        yaw: home.yaw, pose: 'stand', vehicle: null, speed: 0 };
+      if (!competing) event.raceCorrection = true;
+    }
+    session.competing = competing;
+    if (player?.vehicle && player.vehicle !== state.vehicle) park(player, parked);
+    const vehicle = fleetState.get(state.vehicle);
+    let correction;
+    if (vehicle && vehicle.owner && vehicle.owner !== id) {
+      // A rejected rider stays by the road. Their avatar must not appear
+      // inside another driver's vehicle while they wait for the response.
+      if (player) Object.assign(state, { x: player.x, y: player.y, z: player.z, yaw: player.yaw });
+      Object.assign(state, { vehicle: null, speed: 0, pose: 'stand' });
+    } else if (vehicle) {
+      if (!vehicle.owner) {
+        vehicle.owner = id;
+        Object.assign(state, { x: vehicle.x, z: vehicle.z, yaw: vehicle.yaw, speed: 0 });
+      } else if(valid(vehicle,state)){
+        const { x, z, yaw, speed } = state;
+        Object.assign(vehicle, { x, z, yaw, speed });
+      } else {
+        vehicle.speed=0;
+        Object.assign(state,{x:vehicle.x,z:vehicle.z,yaw:vehicle.yaw,speed:0});
+        correction=vehicle;
+      }
+      vehicle.outfit = state.outfit;
+    }
+    session.player = { id, ...state };
+    session.voice=room.startsWith('room-') && voice?.on===true;
+    if(!session.voice)session.inbox=[];
+    const msg=voice?.send;
+    if(session.voice && typeof msg?.sdp==='string' && msg.sdp.length<12500 && ['offer','answer'].includes(msg.type)){
+      const peer=[...sessions.values()].find(s=>s.id===msg.to && s.voice && s!==session);
+      if(peer){
+        peer.inbox??=[];
+        if(peer.inbox.length<16)peer.inbox.push({from:id,type:msg.type,sdp:msg.sdp});
+      }
+    }
+    let quiz;
+    if(quizAction){
+      if(!session.quizKey && typeof quizKey==='string' && /^[a-f0-9]{32}$/.test(quizKey))session.quizKey=quizKey;
+      quiz=competing ? {error:'Finish the race before taking a quiz.'}
+        : grade({key:session.quizKey,action:quizAction,state:session.player});
+    }
+    if (session.timer) session.timer.refresh();
+    else session.timer = setTimeout(() => remove(token), lifetime).unref();
+    return reply({ id, voice:session.voice?{ids:[...sessions.values()].filter(s=>s.voice).map(s=>s.id),messages:session.inbox?.splice(0)||[]}:undefined, players: Array.from(sessions.values(), s => races.view(s.player)),
+      vehicles: [...fleetState.values()], correction, quiz, ...event });
+  }
+  if(!room)rooms.set(site, update);
+  return update;
+}
+
+export async function handlePlayers(request, update) {
+  if (request.method !== 'POST') return fail(405, 'Use POST.');
+  const site = request.headers.get('sec-fetch-site');
+  if (request.headers.get('origin') !== new URL(request.url).origin
+      || (site && site !== 'same-origin' && site !== 'none')) {
+    return fail(403, 'Join from this campus page.');
+  }
+  const message = await readUpdate(request);
+  return message instanceof Response ? message : update(message);
+}

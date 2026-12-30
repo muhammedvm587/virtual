@@ -1,0 +1,56 @@
+// Corner map: a top view of the loaded campus, with live position markers.
+import {spots} from './quiz-spots.js';
+// Three.js X runs right on the map and -Z (into campus) runs up.
+export const mapArea={west:-94,east:94,north:-112,south:63};
+
+export function createMinimap(canvas,background){
+  const ctx=canvas.getContext('2d');
+  const {west,east,north,south}=mapArea;
+  const w=canvas.width=330,h=canvas.height=450;
+  let x0=0,z0=0;
+  const px=x=>(x-west)/(east-west)*background.width-x0;
+  const pz=z=>(z-north)/(south-north)*background.height-z0;
+  let last='';
+  return function draw(me,others,fleet=[]){
+    const key=(me.floor>=3.9?'1':'0')+[me,...others,...fleet].map(p=>[p.x.toFixed(1),p.z.toFixed(1),(p.yaw||0).toFixed(1)]).join();
+    if(key===last)return;
+    last=key;
+    const follow=me.x-Math.max(-40,Math.min(40,me.x));
+    x0=Math.max(0,Math.min(background.width-w,follow*3+117));
+    z0=Math.max(0,Math.min(background.height-h,me.z>25?(me.z-25)*3+6:6));
+    ctx.drawImage(background,x0,z0,w,h,0,0,w,h);
+    for(const v of fleet){
+      ctx.save();ctx.translate(px(v.x),pz(v.z));ctx.rotate(-v.yaw);
+      ctx.fillStyle=v.heavy?'#ffbd59':'#abdfff';ctx.strokeStyle='#092932';ctx.lineWidth=1.4;
+      ctx.beginPath();ctx.rect(-v.width*1.5,-v.length*1.5,v.width*3,v.length*3);ctx.fill();ctx.stroke();ctx.restore();
+    }
+    ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 20px Arial';
+    const upper=me.floor>=3.9;
+    const stops=upper?[[-12,-79,'11'],[2,-92,'18']]:
+      [[-25,-78,'08'],[-4.32,-74,'↑'],[13,-78,'09'],[25,-86,'22'],[33,-78,'30'],[-11,-92,'12'],[2,-92,'13'],[20.85,-4,'23']];
+    for(const [x,z,label] of stops){
+      ctx.fillStyle='#092932ed';ctx.fillRect(px(x)-13,pz(z)-11,26,22);
+      ctx.fillStyle='#fff5d5';ctx.fillText(label,px(x),pz(z));
+    }
+    for(const s of spots)if((s.floor>=3.9)===upper){
+      ctx.fillStyle='#ffda91';ctx.strokeStyle='#112b32';ctx.lineWidth=2;
+      ctx.beginPath();ctx.arc(px(s.x)+14,pz(s.z)+13,11,0,Math.PI*2);ctx.fill();ctx.stroke();
+      ctx.fillStyle='#112b32';ctx.fillText('?',px(s.x)+14,pz(s.z)+14);
+    }
+    if(me.z<-62){
+      ctx.fillStyle='#072b34';ctx.fillRect(8,8,76,30);
+      ctx.fillStyle='#ffdf94';ctx.fillText(upper?'1F':'G',46,24);
+    }
+    ctx.lineWidth=2;ctx.strokeStyle='#062930';
+    ctx.fillStyle='#5aedcb';
+    for(const p of others){
+      ctx.beginPath();ctx.arc(Math.min(w-6,Math.max(6,px(p.x))),Math.min(h-6,Math.max(6,pz(p.z))),6,0,Math.PI*2);ctx.fill();ctx.stroke();
+    }
+    ctx.save();
+    ctx.translate(px(me.x),pz(me.z));ctx.rotate(-me.yaw);
+    ctx.fillStyle='#ffda91';
+    ctx.beginPath();ctx.moveTo(0,-13);ctx.lineTo(9,10);ctx.lineTo(0,5);ctx.lineTo(-9,10);ctx.closePath();
+    ctx.fill();ctx.stroke();
+    ctx.restore();
+  };
+}
