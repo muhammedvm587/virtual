@@ -5,7 +5,7 @@ import { createPerson, posePerson } from './people.js';
 
 // A moulded chair faces local +Z, just like the characters. Its rim curves
 // around the shoulders and leaves ventilation slots between the back ribs.
-export function chairShape() {
+export function chairShape(compact=false) {
   const pieces = [];
   function rail(x,y,z,w,h,d,rx=0,ry=0,rz=0) {
     const g = new T.BoxGeometry(w,h,d);
@@ -22,7 +22,8 @@ export function chairShape() {
     rail(side*.248,.51,.212,.035,.16,.037,-.22);
     rail(side*.248,.586,.034,.054,.036,.411,.06);
   }
-  for(let i=-3;i<=3;i++) {
+  if(compact)rail(0,.7,-.19,.43,.41,.026,-.085);
+  else for(let i=-3;i<=3;i++) {
     const s=i/3;
     rail(s*.177,.7,-.207+.033*s*s,.042,.407,.023,-.085,-s*.24);
   }
@@ -38,7 +39,7 @@ export function chairShape() {
 
 // Bake each seated outfit once. Collapse fine cloth stitching into larger
 // colour-matched vertices, retaining finer resolution for eyes and faces.
-function seatedShape(style) {
+function seatedShape(style,compact) {
   const actor=createPerson(style);
   posePerson(actor,{sitting:true});
   actor.updateMatrixWorld(true);
@@ -54,7 +55,7 @@ function seatedShape(style) {
       point.fromBufferAttribute(p,i);
       // A student leaves the backpack off when sitting in a plastic chair.
       if(style==='student' && mesh.name==='Torso' && point.z<-.124)point.z=-.124;
-      const grid=face ? (point.z>.079 && Math.abs(point.y)<.07 ? .011 : .032) :
+      const grid=compact ? (face ? .042 : .092) : face ? (point.z>.079 && Math.abs(point.y)<.07 ? .011 : .032) :
         mesh.name==='Forearm' ? .052 : .071;
       const r=c.getX(i),g=c.getY(i),b=c.getZ(i);
       const tag=[grid,Math.round(point.x/grid),Math.round(point.y/grid),Math.round(point.z/grid),
@@ -104,7 +105,7 @@ function batch(scene,name,g,paint,items) {
   scene.add(mesh);
 }
 
-export function addAudience(scene,seats,extras,register=()=>{}) {
+export function addAudience(scene,seats,extras,register=()=>{},compact=false) {
   const chairs=[],people={student:[],usthad:[],shaikh:[],visitor:[]};
   const west=Math.PI/2,center=-51;
   const whites=[0xffffff,0xfff4e4,0xf1f7ff,0xf8f3ed,0xeff8f3];
@@ -150,9 +151,9 @@ export function addAudience(scene,seats,extras,register=()=>{}) {
     appointments.forEach((outfit,i)=>place(-19.28,center+side*(1.26+i*pitch),outfit,true));
     extras.push({x:-19.23,z:center+side*3.48,w:.65,d:4.72,minY:1.12,maxY:2.54});
   }
-  batch(scene,'Convocation chairs',chairShape(),new T.MeshLambertMaterial(),chairs);
+  batch(scene,'Convocation chairs',chairShape(compact),new T.MeshLambertMaterial(),chairs);
   const cloth=crowdFabric(true);
   for(const [outfit,instances] of Object.entries(people)) {
-    batch(scene,'Convocation • '+outfit,seatedShape(outfit),cloth,instances);
+    batch(scene,'Convocation • '+outfit,seatedShape(outfit,compact),cloth,instances);
   }
 }

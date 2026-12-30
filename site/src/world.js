@@ -295,7 +295,7 @@ export async function createWorld(canvas,progress,notify){
   rearHall(campus,scene,venue.extras,seats);
   const doors=frontRooms(campus,scene,venue.extras,seats);
   addConferenceHall(scene,venue.extras,seats);
-  addAudience(scene,seats,venue.extras,labels.register);
+  addAudience(scene,seats,venue.extras,labels.register,compact);
   quizSigns(scene,venue.extras);
   const terrain=new CampusCollision(campus,venue.extras);
   prepareLibrary(campus);
@@ -338,10 +338,32 @@ export async function createWorld(canvas,progress,notify){
     dirty=true;
   }
   const screen=broadcast(scene,venue,()=>{dirty=true},notify);
+  let scale=1, baseRatio=1, sampleStart=0, samples=0, previous=0, fastWindows=0;
+  function adapt(time,playing){
+    if(cinematic)return;
+    // Measure animation callbacks, not optional draws while standing still.
+    if(!playing || overview || !previous || time-previous>750){
+      previous=playing&&!overview?time:0;
+      sampleStart=time;samples=fastWindows=0;return;
+    }
+    previous=time;
+    const span=time-sampleStart;
+    samples++;
+    if(span<1600)return;
+    const fps=samples*1000/span;
+    sampleStart=time;samples=0;
+    fastWindows=fps>48?fastWindows+1:0;
+    const next=fps<29?Math.max(.65,scale-.175):fastWindows>=3?Math.min(1,scale+.175):scale;
+    if(Math.abs(next-scale)<.001)return;
+    scale=next;fastWindows=0;
+    renderer.setPixelRatio(baseRatio*scale);
+    dirty=true;
+  }
   function resize(){
     const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);
     const aspect=w/h;
-    renderer.setPixelRatio(Math.min(devicePixelRatio,cinematic?2:compact?1.15:1.5,Math.sqrt((cinematic?4100000:compact?820000:2100000)/(w*h))));
+    baseRatio=Math.min(devicePixelRatio,cinematic?2:compact?1:1.35,Math.sqrt((cinematic?4100000:compact?540000:1550000)/(w*h)));
+    renderer.setPixelRatio(baseRatio*scale);
     renderer.setSize(w,h,false);
     eye.aspect=aspect;
     eye.fov=cover?Math.min(95,Math.max(53,THREE.MathUtils.radToDeg(2*Math.atan(.85/aspect)))):overview===1?Math.min(91,Math.max(45,55/aspect)):66;
@@ -427,7 +449,7 @@ export async function createWorld(canvas,progress,notify){
     } else if(actor)actor.visible=false;
     event.update(cover?0:player.x,cover?10:player.z);
     labels.layer.visible=false;
-    pondView.prepare(camera,time,climate,cover || overview || rides.active);
+    pondView.prepare(camera,time,climate,cover || overview || rides.active || scale<.85);
     network.own(actor);
     labels.draw(camera,!cover && !overview);
     const density=scene.fog.density;
@@ -460,6 +482,7 @@ export async function createWorld(canvas,progress,notify){
   let idleFrame=0,motionFrame=0;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   function tick(time,playing,changed=false){
+    adapt(time,playing);
     if(player.sipping && third)changed=true;
     if(doors(player,Math.min(.15,(time-doorFrame)/1000),network.positions()))changed=true;
     doorFrame=time;
