@@ -30,7 +30,11 @@ export const stageStore={
 export async function grade(input,room){
  const key='quiz/'+(room.startsWith('solo-')?'solo':room||'public')+'.json';
  for(let n=0;n<5;n++){
-   const old=await read(key);
+   let old;
+   try{old=await read(key)}catch{
+     // Never substitute an empty wallet or overwrite prior scores during an outage.
+     return {error:'Wallet storage is temporarily unavailable. Your saved coins have not been reset.'};
+   }
    const records=old?.data||[];
    const answer=createQuiz('site',room,records)(input);
    if(!answer.recorded||await commit(key,records,old?.etag))return answer;

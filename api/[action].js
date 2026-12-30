@@ -1,8 +1,8 @@
-import {enabled,sharedChat,sharedPlayers,triggerReset,checkReset} from '../server/shared.mjs';
+import {enabled,sharedChat,sharedPlayers,liveStage,triggerReset,checkReset} from '../server/shared.mjs';
 import {localPlayers,handlePlayers} from '../server/players.mjs';
 import {localChat,handleChat} from '../server/chat.mjs';
 import {handleStage} from '../server/stage.mjs';
-import {stageStore,grade,commit,read} from '../server/storage.mjs';
+import {grade,commit,read} from '../server/storage.mjs';
 const rooms=new Map();
 
 export default async function handler(req,res){
@@ -30,7 +30,7 @@ export default async function handler(req,res){
  for(const k of ['authorization','origin','sec-fetch-site','content-type','content-length'])if(req.headers[k])headers.set(k,req.headers[k]);
  const body=req.method==='POST'?(Buffer.isBuffer(req.body)||typeof req.body==='string'?req.body:JSON.stringify(req.body)):undefined;
  const request=new Request(url,{method:req.method,headers,body});
- const response=route==='stage'?await handleStage(request,{...stageStore,resetVehicles:triggerReset},process.env.STAGE_ADMIN_KEY?.trim()):route==='players'?(distributed?await sharedPlayers(request,code,room.path):await handlePlayers(request,room.players)):await handleChat(request,distributed?sharedChat(code):room.chat);
+ const response=route==='stage'?await handleStage(request,{...liveStage,resetVehicles:triggerReset},process.env.STAGE_ADMIN_KEY?.trim()):route==='players'?(distributed?await sharedPlayers(request,code,room.path):await handlePlayers(request,room.players)):await handleChat(request,distributed?sharedChat(code):room.chat);
  if(!distributed && route==='players' && response.ok && !code.startsWith('solo-')){
    const saved=room.players.saved();
    const winners=JSON.stringify(saved.winners);
