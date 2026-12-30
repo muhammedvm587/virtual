@@ -32,6 +32,44 @@ import { mapArea } from './minimap.js';
 
 const cinematic=localStorage.getItem('campus.graphics')==='cinematic';
 const compact = !cinematic;
+const mobileDetail=compact && (matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints>0);
+
+// Share the original vertex buffers and animation joints. Only the distant index list changes.
+function crowdLevels(scene){
+  const levels=[];
+  if(mobileDetail)scene.traverse(mesh=>{
+    const full=mesh.geometry;
+    if(!mesh.isInstancedMesh || !full?.attributes.jointId || !full.index)return;
+    const {position:p,jointId:j}=full.attributes;
+    const cells=new Map(),ids=[];
+    for(let i=0;i<p.count;i++){
+      const key=[j.getX(i),Math.round(p.getX(i)*9),Math.round(p.getY(i)*9),Math.round(p.getZ(i)*9)].join('/');
+      if(!cells.has(key))cells.set(key,i);
+      ids.push(cells.get(key));
+    }
+    const src=full.index.array,tri=[],seen=new Set();
+    for(let i=0;i<src.length;i+=3){
+      const a=ids[src[i]],b=ids[src[i+1]],c=ids[src[i+2]];
+      if(a===b||b===c||a===c)continue;
+      const key=(a*p.count+b)*p.count+c;
+      if(!seen.has(key)){seen.add(key);tri.push(a,b,c)}
+    }
+    if(!tri.length||tri.length>=src.length)return;
+    const low=new THREE.BufferGeometry();
+    for(const [k,v] of Object.entries(full.attributes))low.setAttribute(k,v);
+    low.setIndex(tri);
+    mesh.computeBoundingSphere();
+    const center=mesh.localToWorld(mesh.boundingSphere.center.clone());
+    levels.push({mesh,center,low,full});
+  });
+  return camera=>{
+    for(const {mesh,center,low,full} of levels){
+      const distance=camera.position.distanceToSquared(center);
+      if(distance>34*34)mesh.geometry=low;
+      else if(distance<30*30)mesh.geometry=full;
+    }
+  };
+}
 
 function addDaylight(scene, renderer) {
   const skyLight = new THREE.HemisphereLight(0xe4f3ff, 0xffe5d5, 1.78);
@@ -300,6 +338,7 @@ export async function createWorld(canvas,progress,notify){
   addConferenceHall(scene,venue.extras,seats);
   await yieldFrame();
   addAudience(scene,seats,venue.extras,labels.register,compact);
+  const updateCrowd=crowdLevels(scene);
   quizSigns(scene,venue.extras);
   const terrain=new CampusCollision(campus,venue.extras);
   prepareLibrary(campus);
@@ -368,7 +407,7 @@ export async function createWorld(canvas,progress,notify){
   function resize(){
     const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);
     const aspect=w/h;
-    baseRatio=Math.min(devicePixelRatio,cinematic?2:compact?.95:1.2,Math.sqrt((cinematic?4100000:compact?405000:1150000)/(w*h)));
+    baseRatio=Math.min(devicePixelRatio,cinematic?2:compact?.95:1.2,Math.sqrt((cinematic?4100000:mobileDetail?320000:compact?405000:1150000)/(w*h)));
     renderer.setPixelRatio(baseRatio*scale);
     renderer.setSize(w,h,false);
     eye.aspect=aspect;
@@ -461,6 +500,7 @@ export async function createWorld(canvas,progress,notify){
     const density=scene.fog.density;
     if(camera===plan)scene.fog.density=.00125;
     screen.project(camera);
+    updateCrowd(camera);
     renderer.render(scene,camera);
     scene.fog.density=density;
     dirty=false;

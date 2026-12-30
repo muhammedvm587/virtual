@@ -2,6 +2,7 @@ import * as T from 'three';
 
 // The seated crowds are batched. Their name anchors are registered when
 // each seat is placed, so the people can still share geometry.
+const mobile=matchMedia('(pointer:coarse)').matches;
 const first='Adil Rayyan Anas Yasin Hamza Nabeel Faris Zaid Rahim Shamil Ilyas Sameer Junaid Ameen Ashraf Noufal Saif Haris Yusuf Bilal Zayan Imran Salman Nihal Rashid Irfan Rafi Basil Faiz Rayan Hasan Faisal Umar Nizar Niyas Rameez Aadil Adnan Arif Hashim Sadiq Rafeeq Jamal Ismail Siraj Rihan Afsal Anwar Rizwan Fawaz'.split(' ');
 const titles={shaikh:'Shaikh ',usthad:'Usthad '};
 function badge(title,live){
@@ -54,7 +55,7 @@ export function nameplates(scene){
       if(!tag.visible)continue;
       anchor.copy(tag.position).applyMatrix4(camera.matrixWorldInverse);
       const depth=-anchor.z;
-      if(depth<.45 || depth>(tag.live?54:13))continue;
+      if(depth<.45 || depth>(tag.live?54:mobile?6:13))continue;
       anchor.applyMatrix4(camera.projectionMatrix);
       if(Math.abs(anchor.x)>1.18 || Math.abs(anchor.y)>1.08)continue;
       if(!tag.mesh){tag.mesh=badge(tag.title,tag.live);layer.add(tag.mesh)}
@@ -66,7 +67,7 @@ export function nameplates(scene){
     entries.sort((a,b)=>Number(b.live)-Number(a.live)||a.depth-b.depth);
     const used=[];
     for(const tag of entries){
-      const m=tag.mesh, h=tag.live?Math.max(20,29-tag.depth*.32):Math.max(16,24-tag.depth*.64);
+      const m=tag.mesh, h=tag.live?Math.max(20,29-tag.depth*.32):mobile?15:Math.max(16,24-tag.depth*.64);
       const width=h*m.userData.ratio;
       let lift=0;
       while(lift<=2*h && used.some(o=>Math.abs(tag.x-o.x)<(width+o.width)*.5+2 &&
