@@ -234,6 +234,44 @@
       document.getElementById("status").textContent = "Open Start Campus.cmd in the CampusLive folder instead of opening this file directly.";
     }
   </script>
+  <div id="rotate-hint" role="status" hidden style="position:fixed;top:calc(env(safe-area-inset-top,0px) + 56px);left:50%;transform:translateX(-50%);z-index:9999;pointer-events:none;background:#101924ed;color:white;padding:10px 16px;border-radius:16px;font:14px system-ui;width:max-content;max-width:85vw;text-align:center">Rotate your phone sideways for a wider view</div>
+  <script>
+  (() => {
+    const phone = matchMedia('(pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 600px)');
+    const portrait = matchMedia('(orientation: portrait)');
+    const hint = document.getElementById('rotate-hint');
+    let active = false, timer;
+    function updateHint() {
+      clearTimeout(timer);
+      hint.hidden = !active || !portrait.matches;
+      if (!hint.hidden) timer = setTimeout(() => hint.hidden = true, 5500);
+    }
+    async function landscape() {
+      try { await screen.orientation.lock('landscape'); } catch {}
+      updateHint();
+    }
+    portrait.addEventListener?.('change', updateHint);
+    document.addEventListener('fullscreenchange', () => {
+      if (!active) return;
+      if (document.fullscreenElement) landscape();
+      else {
+        try { screen.orientation.unlock(); } catch {}
+        updateHint();
+      }
+    });
+    document.getElementById('enter').addEventListener('click', async () => {
+      if (active || !phone.matches) return;
+      active = true;
+      if (document.fullscreenEnabled && !document.fullscreenElement) {
+        try {
+          await document.documentElement.requestFullscreen();
+          return; // fullscreenchange requests landscape
+        } catch {}
+      }
+      landscape();
+    });
+  })();
+  </script>
   <script type="module" src="src/main.js"></script>
 </body>
 </html>
