@@ -439,6 +439,7 @@ document.addEventListener('fullscreenchange',()=>{
   get('expand-icon').setAttribute('d',full?'M8 3v6H3M21 9h-5V3M16 21v-6h5M3 15h5v6':'M3 9V4h5M16 4h5v5M21 15v5h-5M8 20H3v-5');
 });
 function progress(value,message){
+  if(get('enter').disabled)get('enter').textContent='Loading campus '+value+'%';
   get('meter').value=value;
   update(get('status'),message+' · '+value+'%');
 }
@@ -451,19 +452,28 @@ export function currentView(){
     swimming:player.swimming,challenge:world.swim.status,online:world.network.count,race:races.status,climate:world.climate};
 }
 if(location.protocol!=='file:'){
-  createWorld(canvas,progress,notify).then(result=>{
+  app.dataset.mode='ready';
+  get('welcome').hidden=false;
+  get('enter').disabled=true;
+  progress(1,'Preparing campus');
+  const image=new Image();
+  image.src='assets/overview.webp';
+  const overview=image.decode().then(()=>image,()=>null);
+  createWorld(canvas,progress,notify).then(async result=>{
     world=result;player=world.player;
     races=raceClub(world,{pause,resume,style:()=>style,refresh(){changing=true},
       park:()=>!boarding && (!world.rides.active || leaveRide()),
       arrival(){anchor=null;arrive(locate(player.x,player.floor,player.z),true)}});
-    paintMap=createMinimap(get('minimap'),world.topView());
-    world.tick(performance.now(),false,true);
+    paintMap=createMinimap(get('minimap'),(await overview)||world.topView());
+    get('enter').disabled=false;
+    get('enter').textContent='Enter campus →';
     progress(100,'Ready');
     app.dataset.mode='ready';
     displayClock();get('time').hidden=false;
     setInterval(syncClock,5000);
     get('load').hidden=true;get('welcome').hidden=false;
   }).catch(error=>{
+    outfits.close();get('welcome').hidden=true;get('load').hidden=false;
     console.error('Campus startup failed',error);
     app.dataset.mode='error';get('meter').hidden=true;get('retry').hidden=false;
     get('status').textContent=/webgl/i.test(error.message)?

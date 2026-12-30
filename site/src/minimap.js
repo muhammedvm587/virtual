@@ -10,8 +10,9 @@ export function createMinimap(canvas,background){
   let x0=0,z0=0;
   const px=x=>(x-west)/(east-west)*background.width-x0;
   const pz=z=>(z-north)/(south-north)*background.height-z0;
-  let last='';
+  let last='',next=0;
   return function draw(me,others,fleet=[]){
+    const now=performance.now();if(now<next)return;next=now+85;
     const key=(me.floor>=3.9?'1':'0')+[me,...others,...fleet].map(p=>[p.x.toFixed(1),p.z.toFixed(1),(p.yaw||0).toFixed(1)]).join();
     if(key===last)return;
     last=key;

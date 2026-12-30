@@ -269,15 +269,18 @@ function lightLandscape(campus){
 }
 
 export async function createWorld(canvas,progress,notify){
-  const renderer=new THREE.WebGLRenderer({canvas, antialias:!compact,alpha:false});
+  const campusData=loadCampus(progress);
+  const renderer=new THREE.WebGLRenderer({canvas, antialias:cinematic,alpha:false,powerPreference:'high-performance'});
   renderer.setClearColor(0xddebf2);
   const scene=new THREE.Scene();
-  const gltf=await loadCampus(progress);
+  const gltf=await campusData;
   const cameras=new Map(gltf.cameras.map(c=>[parseInt(c.name,10),c]));
   const campus=gltf.scene;
   scene.add(campus);
   campus.updateMatrixWorld(true);
   const venue=buildVenue(scene,campus);
+  const yieldFrame=()=>new Promise(resolve=>setTimeout(resolve,0));
+  await yieldFrame();
   const districts=buildDistricts(scene,campus);
   venue.extras.push(...districts.extras);
   const event=festival(scene,venue.extras,districts.bulbs);
@@ -295,6 +298,7 @@ export async function createWorld(canvas,progress,notify){
   rearHall(campus,scene,venue.extras,seats);
   const doors=frontRooms(campus,scene,venue.extras,seats);
   addConferenceHall(scene,venue.extras,seats);
+  await yieldFrame();
   addAudience(scene,seats,venue.extras,labels.register,compact);
   quizSigns(scene,venue.extras);
   const terrain=new CampusCollision(campus,venue.extras);
@@ -308,6 +312,7 @@ export async function createWorld(canvas,progress,notify){
     renderer.toneMapping=THREE.AgXToneMapping;
     renderer.toneMappingExposure=1.23;
   }
+  await yieldFrame();
   batchBuildings(campus);
   campus.traverse(o=>{
     if(!o.isMesh)return;
@@ -350,11 +355,11 @@ export async function createWorld(canvas,progress,notify){
     previous=time;
     const span=time-sampleStart;
     samples++;
-    if(span<1600)return;
+    if(span<1100)return;
     const fps=samples*1000/span;
     sampleStart=time;samples=0;
     fastWindows=fps>48?fastWindows+1:0;
-    const next=fps<29?Math.max(.65,scale-.175):fastWindows>=3?Math.min(1,scale+.175):scale;
+    const next=fps<34?Math.max(.58,scale-.21):fastWindows>=3?Math.min(1,scale+.21):scale;
     if(Math.abs(next-scale)<.001)return;
     scale=next;fastWindows=0;
     renderer.setPixelRatio(baseRatio*scale);
@@ -363,7 +368,7 @@ export async function createWorld(canvas,progress,notify){
   function resize(){
     const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);
     const aspect=w/h;
-    baseRatio=Math.min(devicePixelRatio,cinematic?2:compact?1:1.35,Math.sqrt((cinematic?4100000:compact?540000:1550000)/(w*h)));
+    baseRatio=Math.min(devicePixelRatio,cinematic?2:compact?.95:1.2,Math.sqrt((cinematic?4100000:compact?405000:1150000)/(w*h)));
     renderer.setPixelRatio(baseRatio*scale);
     renderer.setSize(w,h,false);
     eye.aspect=aspect;
@@ -490,7 +495,7 @@ export async function createWorld(canvas,progress,notify){
     if(network.update(time))changed=true;
     if(playing&&!overview){
       if(serve(time,network.diners()))changed=true;
-      if(animateVisitors(time,player,compact,network.now()))changed=true;
+      if(animateVisitors(time,player,compact||scale<.9,network.now()))changed=true;
       if(rides.animate(time,network.now()))changed=true;
       if(third && !rides.active && time-idleFrame>50){changed=true;idleFrame=time}
       const dt=Math.min(.12,(time-motionFrame)/1000);motionFrame=time;
@@ -508,9 +513,9 @@ export async function createWorld(canvas,progress,notify){
     }
     return status;
   }
-  window.addEventListener('resize',()=>{resize();draw(performance.now())});
+  window.addEventListener('resize',()=>{resize();if(!cover)draw(performance.now())});
   progress(95,'Lighting the grounds');
-  resize();draw(performance.now());
+  resize();
   return {player,visit,outfit,tick,topView,screen,rides,network,swim,labels,track,
     get night(){return dark},get climate(){return climate},
     syncTime(auto=false){
