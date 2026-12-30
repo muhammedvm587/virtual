@@ -173,11 +173,7 @@ function jacket(d,p) {
     d.cord(0xccad73,.006,[[.098,.15,.168],[.117,.33,.16],[.109,.465,.12],[.077,.53,.019],[.087,.491,-.07],[.102,.053,-.155]]);
     for(const y of [.157,.183])d.cord(gold,.005,[[.083,y,.162],[.164,y,.158]]);
   } else if(student){
-    d.shape(indigo,[[.036,.119,.056,-.16],[.06,.164,.104,-.16],[.323,.164,.115,-.16],[.41,.132,.072,-.14],[.433,.073,.034,-.13]],13);
-    d.oval(0x315372,0,.183,-.247,.12,.09,.049,14);
-    d.cord(0x9bafbb,.005,[[-.099,.206,-.268],[0,.214,-.295],[.099,.206,-.268]]);
     for(const k of [-1,1]){
-      d.cord(indigo,.022,[[.155*k,.114,.038],[.153*k,.308,.075],[.148*k,.42,.079],[.141*k,.481,.008],[.139*k,.434,-.113],[.124*k,.348,-.153]]);
       d.cord(green,.006,[[.066*k,.511,.046],[.059*k,.43,.118],[.031*k,.316,.139],[0,.257,.137]]);
     }
     d.shape(0xe5ece6,[[.174,.037,.006,.138],[.26,.037,.006,.138]],10);
@@ -391,30 +387,39 @@ export function posePerson(group,{sitting=false,speed=0,time=0,jumping=false,swi
   const compression=rig.landing==null?0:Math.sin(PI*Math.min(1,(time-rig.landing)/.29))*(sitting||jumping||swimming?0:1);
   hips.rotation.z=sitting||swimming?0:.043*phase;
   hips.position.x=sitting||swimming?0:.026*phase;
-  const reach=phase*(.46+run*.22);
+  const reach=phase*(.52+run*.24);
+  const sway=Math.sin(time*1.48+group.id)*idle;
+  const gesture=Math.max(0,Math.sin(time*1.12+group.id*2.3))**4*idle;
+  hips.rotation.y=sitting||swimming?0:reach*.11;
   hips.position.y=sitting?.506:.915+.037*moving*Math.abs(Math.sin(t));
   torso.rotation.x=sitting?.04:jumping?.10:run*.13;
-  torso.rotation.y=sitting?0:-reach*.18;
+  torso.rotation.y=(sitting?.105:.055)*sway-reach*.34;
   head.rotation.y=-torso.rotation.y*.6;
   head.rotation.x=-torso.rotation.x*.66;
   hips.position.y+=.005*breath-.059*compression;
   torso.rotation.x+=.012*breath+.18*compression;
-  torso.rotation.z=-hips.rotation.z*.62;
+  torso.rotation.z=-hips.rotation.z*.82+.023*sway;
   head.rotation.y+=.105*idle*Math.sin(time*.94+group.id);
-  head.rotation.x+=.019*breath;
+  head.rotation.x+=.029*breath+.065*gesture*Math.sin(time*5.4);
   for(const {k,upper,lower} of arms){
     // Reset the previous cup pose, including any sideward elbow bend.
     if(k<0 && rig.tea){upper.rotation.y=0;lower.rotation.y=0;lower.rotation.z=0}
     upper.rotation.z=k*(sitting?.035:.075+run*.072+(jumping?.21:0));
     upper.rotation.x=sitting?-.28:jumping?-.54:k*reach*.9;
-    lower.rotation.x=sitting?-1.07:jumping?-.63:-.13-moving*.22-run*.64;
+    lower.rotation.x=sitting?-1.07:jumping?-.63:-.13-moving*.28-run*.69;
+    if(!swimming&&!jumping){
+      const talk=k>0?gesture:0;
+      upper.rotation.x+=.045*sway*k-.27*talk;
+      upper.rotation.z+=k*(.12*talk+.035*moving);
+      lower.rotation.x-=.50*talk+.14*Math.max(0,-k*phase);
+    }
   }
   for(const {k,thigh,shin,foot} of legs){
     const lift=Math.max(0,k*Math.cos(t))*moving;
     thigh.rotation.x=sitting?-PI/2:jumping?-.42-k*.19:-k*reach-lift*.27;
-    shin.rotation.x=sitting?PI/2:jumping?.74:lift*(.5+.52*run);
+    shin.rotation.x=sitting?PI/2:jumping?.74:lift*(.67+.55*run);
     thigh.rotation.x-=compression*.38;shin.rotation.x+=compression*.76;
-    foot.rotation.x=-(thigh.rotation.x+shin.rotation.x)+lift*.23;
+    foot.rotation.x=-(thigh.rotation.x+shin.rotation.x)+lift*.32-.11*Math.max(0,k*phase);
   }
   if(swimming){
     // Raise the shoulders to the surface and sweep both arms back. The

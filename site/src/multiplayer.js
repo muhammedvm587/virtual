@@ -209,7 +209,7 @@ export function multiplayer(scene,rides,player,labels,notify,markDirty){
       const swimming=p.pose==='swim',sitting=p.pose==='sit';
       g.tag.position.set(g.x,g.y+(sitting?1.45:1.9),g.z);
       if(diff>.001 || swimming || p.speed)changed=true;
-      const idleFrame=d<14 && time-(g.idleAt??0)>65;
+      const idleFrame=d<26 && time-(g.idleAt??0)>(d<10?40:85);
       if(idleFrame){g.idleAt=time;changed=true}
       if(g.rendered!==p || swimming || p.speed || p.sipping || idleFrame){
         posePerson(g.body,{sitting,swimming,jumping:p.pose==='jump',speed:p.speed,time:time/1000});

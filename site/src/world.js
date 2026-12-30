@@ -437,14 +437,14 @@ export async function createWorld(canvas,progress,notify){
           if(Math.hypot(x+s*d-pos.x,z+c*d-pos.z)>.01)break;
           range=d;
         }
-        if(range>.65){
+        if(range>1.05){
           actor.visible=true;
           actor.position.set(x,seated?seated.y-1.19:floor+air,z);
           actor.rotation.y=(seated?.yaw??yaw)+Math.PI;
           posePerson(actor,{sitting:!!seated,swimming,jumping:air>0,speed,time:time/1000});
           poseTea(actor,player.chaya,player.sipping,time);
-          eye.position.set(x+s*range,player.eye+(swimming?.8:.20)+range*.15,z+c*range);
-          eye.rotation.x=pitch-.26;
+          eye.position.set(x+s*range,player.eye+(swimming?.8:.32)+range*.17,z+c*range);
+          eye.rotation.x=pitch-.32;
         }
       }
     } else if(actor)actor.visible=false;
