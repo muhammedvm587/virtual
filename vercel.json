@@ -1,0 +1,10 @@
+{
+  "framework": null,
+  "buildCommand": "node build-vercel.mjs",
+  "outputDirectory": "public",
+  "functions": {
+    "api/[action].js": {
+      "includeFiles": "server/questions.json"
+    }
+  }
+}
