@@ -34,7 +34,7 @@ export function createQuiz({request,pause,resume,active,notify}){
     </div>
     <div class="quiz-summary">
       <strong><span class="quiz-coin" aria-hidden="true"></span><span id="quiz-balance"></span></strong>
-      <span>Earn 10 game coins for each question you solve, once per question.</span>
+      <span>One attempt per question. Earn 10 coins for each correct answer.</span>
     </div>
     <div id="quiz-body">
       <section id="quiz-play" aria-labelledby="quiz-question">
@@ -54,7 +54,7 @@ export function createQuiz({request,pause,resume,active,notify}){
       </section>
     </div>
     <p id="quiz-status" role="status"></p>
-    <button id="quiz-retry" hidden>Try again</button>`;
+    <button id="quiz-retry" hidden>Reload quiz</button>`;
   app.append(panel);
   const title=get('quiz-title'),status=get('quiz-status'),retry=get('quiz-retry');
   const body=get('quiz-body'),question=get('quiz-question'),choices=get('quiz-choices');
@@ -86,7 +86,7 @@ export function createQuiz({request,pause,resume,active,notify}){
   function progress(){
     const remaining=questions.filter(q=>!q.done).length;
     get('quiz-progress').textContent=questions.length?
-      (questions.length-remaining)+' of '+questions.length+' solved  ·  '+remaining+' left':'';
+      (questions.length-remaining)+' of '+questions.length+' answered  ·  '+questions.filter(q=>q.won).length+' correct  ·  '+remaining+' left':'';
     return remaining;
   }
   function show(q){
@@ -149,17 +149,14 @@ export function createQuiz({request,pause,resume,active,notify}){
     return load({type:'answer',station:station.id,id:q.id,choice},data=>{
       questions=data.questions||questions;
       const updated=questions.find(v=>v.id===q.id);
-      if(data.correct || updated?.done){
-        q.done=true;if(updated)updated.done=true;
-        if(data.correct)button.classList.add('hit');
-        result.className='hit';
-        result.textContent=data.awarded?'Correct! +'+data.awarded+' coins':'Already solved. Your score is unchanged.';
-        if(progress())next.hidden=false;
-        else result.textContent+=' Station complete!';
-      }else{
-        button.classList.add('miss');result.className='miss';
-        result.textContent='Try another choice.';
-      }
+      q.done=true;
+      choices.children[data.solution]?.classList.add('hit');
+      if(!data.correct&&!data.locked)button.classList.add('miss');
+      result.className=data.correct?'hit':'miss';
+      result.textContent=(data.locked?'Already answered. ':data.correct?'Correct! +10 coins. ':'Incorrect. Answer locked. ')+q.choices[data.solution]+'. '+(data.explanation||'');
+      if(progress())next.hidden=false;
+      else result.textContent+=' Station complete!';
+      result.scrollIntoView({block:'nearest'});
     });
   }
   next.onclick=()=>{

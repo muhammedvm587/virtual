@@ -9,7 +9,8 @@
       "Pacific Ocean",
       "Arctic Ocean"
     ],
-    "answer": 2
+    "answer": 2,
+    "explanation": "It stretches between Asia, Australia and the Americas."
   },
   {
     "id": "egypt-river",
@@ -21,7 +22,8 @@
       "Danube",
       "Ganges"
     ],
-    "answer": 0
+    "answer": 0,
+    "explanation": "This river flows north to the Mediterranean."
   },
   {
     "id": "great-wall",
@@ -33,7 +35,8 @@
       "Thailand",
       "China"
     ],
-    "answer": 3
+    "answer": 3,
+    "explanation": "The wall linked defensive fortifications across northern China."
   },
   {
     "id": "australia-capital",
@@ -45,7 +48,8 @@
       "Perth",
       "Melbourne"
     ],
-    "answer": 1
+    "answer": 1,
+    "explanation": "The capital was chosen as a compromise between Sydney and Melbourne."
   },
   {
     "id": "sahara-continent",
@@ -57,7 +61,8 @@
       "Africa",
       "Europe"
     ],
-    "answer": 2
+    "answer": 2,
+    "explanation": "The desert stretches across the north of this continent."
   },
   {
     "id": "red-planet",
@@ -69,7 +74,8 @@
       "Jupiter",
       "Saturn"
     ],
-    "answer": 0
+    "answer": 0,
+    "explanation": "Iron oxides give the dust its reddish colour."
   },
   {
     "id": "brazil-language",
@@ -81,7 +87,8 @@
       "Italian",
       "Portuguese"
     ],
-    "answer": 3
+    "answer": 3,
+    "explanation": "Brazil was once a colony of Portugal."
   },
   {
     "id": "plants-gas",
@@ -93,7 +100,8 @@
       "Helium",
       "Hydrogen"
     ],
-    "answer": 1
+    "answer": 1,
+    "explanation": "Plants use this gas and water to make sugars."
   },
   {
     "id": "olympic-rings",
@@ -105,7 +113,8 @@
       "Six",
       "Five"
     ],
-    "answer": 3
+    "answer": 3,
+    "explanation": "The rings represent the union of five continents."
   },
   {
     "id": "moon-landing",
@@ -117,7 +126,8 @@
       "Buzz Aldrin",
       "John Glenn"
     ],
-    "answer": 0
+    "answer": 0,
+    "explanation": "He stepped onto the lunar surface before Buzz Aldrin."
   },
   {
     "id": "india-first-pm",
@@ -129,7 +139,8 @@
       "Vallabhbhai Patel",
       "Lal Bahadur Shastri"
     ],
-    "answer": 1
+    "answer": 1,
+    "explanation": "He became prime minister at independence in 1947."
   },
   {
     "id": "india-first-woman-pm",
@@ -141,7 +152,8 @@
       "Indira Gandhi",
       "Sucheta Kripalani"
     ],
-    "answer": 2
+    "answer": 2,
+    "explanation": "She first took office in 1966."
   },
   {
     "id": "india-salt-march",
@@ -153,7 +165,8 @@
       "Bhagat Singh",
       "Bal Gangadhar Tilak"
     ],
-    "answer": 0
+    "answer": 0,
+    "explanation": "He marched to Dandi in 1930 to challenge the salt laws."
   },
   {
     "id": "india-constitution",
@@ -165,7 +178,8 @@
       "Rajendra Prasad",
       "B. R. Ambedkar"
     ],
-    "answer": 3
+    "answer": 3,
+    "explanation": "He chaired the Drafting Committee."
   },
   {
     "id": "india-missile-man",
@@ -177,7 +191,8 @@
       "Zakir Husain",
       "K. R. Narayanan"
     ],
-    "answer": 1
+    "answer": 1,
+    "explanation": "He helped lead the Indian missile programme."
   },
   {
     "id": "japan-capital",
@@ -189,7 +204,8 @@
       "Osaka",
       "Nagoya"
     ],
-    "answer": 1
+    "answer": 1,
+    "explanation": "The city was formerly called Edo."
   },
   {
     "id": "andes",
@@ -201,7 +217,8 @@
       "Europe",
       "South America"
     ],
-    "answer": 3
+    "answer": 3,
+    "explanation": "The mountains run along the Pacific coast."
   },
   {
     "id": "italy-boot",
@@ -213,7 +230,8 @@
       "Greece",
       "France"
     ],
-    "answer": 0
+    "answer": 0,
+    "explanation": "Sicily sits near the toe of the peninsula."
   },
   {
     "id": "everest",
@@ -225,7 +243,8 @@
       "Himalayas",
       "Rockies"
     ],
-    "answer": 2
+    "answer": 2,
+    "explanation": "Everest lies on the border of Nepal and China."
   },
   {
     "id": "kenya",
@@ -237,7 +256,8 @@
       "Ghana",
       "Tanzania"
     ],
-    "answer": 1
+    "answer": 1,
+    "explanation": "The capital is inland, unlike the port of Mombasa."
   },
   {
     "id": "sun-star",
@@ -249,7 +269,8 @@
       "Moon",
       "Star"
     ],
-    "answer": 3
+    "answer": 3,
+    "explanation": "Nuclear fusion powers the Sun."
   },
   {
     "id": "ice-melt",
@@ -261,7 +282,8 @@
       "32 C",
       "100 C"
     ],
-    "answer": 0
+    "answer": 0,
+    "explanation": "At normal pressure water freezes and melts at this temperature."
   },
   {
     "id": "heart",
@@ -273,7 +295,8 @@
       "Lung",
       "Kidney"
     ],
-    "answer": 1
+    "answer": 1,
+    "explanation": "Its right side pumps blood to the lungs."
   },
   {
     "id": "chess",
@@ -285,7 +308,8 @@
       "64",
       "72"
     ],
-    "answer": 2
+    "answer": 2,
+    "explanation": "There are eight rows of eight squares."
   },
   {
     "id": "gold-symbol",
@@ -297,7 +321,8 @@
       "Cu",
       "Au"
     ],
-    "answer": 3
+    "answer": 3,
+    "explanation": "The symbol comes from the Latin word aurum."
   },
   {
     "id": "india-first-president",
@@ -309,7 +334,8 @@
       "V. V. Giri",
       "Sarvepalli Radhakrishnan"
     ],
-    "answer": 0
+    "answer": 0,
+    "explanation": "He took office on 26 January 1950."
   },
   {
     "id": "india-iron-man",
@@ -321,7 +347,8 @@
       "Vallabhbhai Patel",
       "Lal Bahadur Shastri"
     ],
-    "answer": 2
+    "answer": 2,
+    "explanation": "He helped integrate the princely states."
   },
   {
     "id": "india-lower-house",
@@ -333,7 +360,8 @@
       "Vidhan Parishad",
       "Vidhan Sabha"
     ],
-    "answer": 1
+    "answer": 1,
+    "explanation": "Most Rajya Sabha members are elected by state legislators."
   },
   {
     "id": "india-netaji",
@@ -345,7 +373,8 @@
       "Mahatma Gandhi",
       "Subhas Chandra Bose"
     ],
-    "answer": 3
+    "answer": 3,
+    "explanation": "He led the Indian National Army during World War II."
   },
   {
     "id": "india-republic-day",
@@ -357,6 +386,7 @@
       "2 October",
       "14 November"
     ],
-    "answer": 0
+    "answer": 0,
+    "explanation": "The Constitution came into force that day in 1950."
   }
 ]

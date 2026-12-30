@@ -69,3 +69,7 @@
   #quiz-choices button{font-size:14px;padding:7px;gap:6px}
   #quiz-board{padding:12px}
 }
+#quiz-result{line-height:1.5}
+#quiz-feedback{flex-wrap:wrap}
+#quiz-result:not(:empty){flex:1 1 100%}
+#quiz-choices button:disabled:not(.hit):not(.miss){opacity:.58}

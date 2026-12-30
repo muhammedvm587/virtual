@@ -33,18 +33,18 @@ function loadScores(file) {
   }
   const scores = new Map();
   if (!Array.isArray(records)) throw Error('Invalid score file');
-  for (const {player, name, awarded} of records) {
+  for (const {player, name, awarded, missed=[]} of records) {
     if (!/^[a-f0-9]{64}$/.test(player) || scores.has(player) || !text(name) ||
         !Array.isArray(awarded) || !awarded.every(text)) throw Error('Invalid score record');
-    scores.set(player, {name, awarded: new Set(awarded)});
+    scores.set(player, {name, awarded: new Set(awarded),missed:new Set(missed)});
   }
   return scores;
 }
 
 function saveScores(folder, file, scores) {
   mkdirSync(folder, {recursive: true, mode: 0o700});
-  const records = Array.from(scores, ([player, {name, awarded}]) =>
-    ({player, name, awarded: [...awarded]}));
+  const records = Array.from(scores, ([player, {name, awarded,missed}]) =>
+    ({player, name, awarded: [...awarded],missed:[...missed]}));
   const temp = resolve(folder, randomUUID() + '.tmp');
   try {
     writeFileSync(temp, JSON.stringify(records), {mode: 0o600, flag: 'wx', flush: true});
@@ -64,7 +64,7 @@ export function createQuiz(site,room='',records=null) {
   let bank, scores;
   try {
     bank = loadBank();
-    scores = records ? new Map(records.map(([k,name,ids])=>[k,{name,awarded:new Set(ids)}])) : memory ? new Map() : loadScores(file);
+    scores = records ? new Map(records.map(([k,name,ids,missed=[]])=>[k,{name,awarded:new Set(ids),missed:new Set(missed)}])) : memory ? new Map() : loadScores(file);
   } catch {
     // Never replace an unreadable score file with an empty one.
     return () => ({coins: 0, leaders: [], error: 'Quiz unavailable. Check the questions and scores on the host PC.'});
@@ -95,7 +95,7 @@ export function createQuiz(site,room='',records=null) {
     function questions() {
       const won = scores.get(player)?.awarded;
       return [...bank.values()].filter(q => q.station === station)
-        .map(q => ({id: q.id, prompt: q.prompt, choices: [...q.choices], done: !!won?.has(q.id)}));
+        .map(q => ({id: q.id, prompt: q.prompt, choices: [...q.choices], done: !!(won?.has(q.id)||scores.get(player)?.missed.has(q.id)),won:!!won?.has(q.id)}));
     }
     if (action.type === 'open') return reply({questions: questions()});
     const q = bank.get(id);
@@ -105,18 +105,21 @@ export function createQuiz(site,room='',records=null) {
     const correct = choice === q.answer;
     const previous = scores.get(player);
     let awarded = 0;
-    if (correct && !previous?.awarded.has(id)) {
+    if(previous?.awarded.has(id)||previous?.missed.has(id))return reply({questions:questions(),locked:true,solution:q.answer,awarded:0});
+    {
       const next = new Map(scores);
-      next.set(player, {name: state.name, awarded: new Set(previous?.awarded).add(id)});
+      const record={name:state.name,awarded:new Set(previous?.awarded),missed:new Set(previous?.missed)};
+      (correct?record.awarded:record.missed).add(id);
+      next.set(player,record);
       try {
-        if(records)records.splice(0,records.length,...Array.from(next,([k,r])=>[k,r.name,[...r.awarded]]));
+        if(records)records.splice(0,records.length,...Array.from(next,([k,r])=>[k,r.name,[...r.awarded],[...r.missed]]));
         else if (!memory) saveScores(folder, file, next);
       } catch {
         return reply({questions: questions(), error: 'Coins could not be saved. Please try again.'});
       }
       scores = next;
-      awarded = reward;
+      awarded = correct?reward:0;
     }
-    return reply({questions: questions(), correct, awarded});
+    return reply({questions: questions(), correct, awarded, recorded:true,solution:q.answer,explanation:q.explanation});
   };
 }

@@ -33,7 +33,7 @@ export async function grade(input,room){
    const old=await read(key);
    const records=old?.data||[];
    const answer=createQuiz('site',room,records)(input);
-   if(!answer.awarded||await commit(key,records,old?.etag))return answer;
+   if(!answer.recorded||await commit(key,records,old?.etag))return answer;
  }
  return {error:'Scores are busy. Try again.'};
 }

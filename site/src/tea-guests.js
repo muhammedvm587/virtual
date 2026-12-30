@@ -143,7 +143,7 @@ export function addTeaGuests(scene,seats,extras,register=()=>{}) {
       const yaw=side>0?0:Math.PI,cz=z+.82*side;
       for(const dx of [-.445,.445]){
         chairs.push([x+dx,cz,Math.PI+yaw,1,dx>0?0x234185:0x274998]);
-        seats.push({label:'Chaya Makkani',x:x+dx,z:cz,y:floor+1.19,yaw});
+        seats.push({label:'Chaya Makkani',table:{x,z},x:x+dx,z:cz,y:floor+1.19,yaw});
         solid(x+dx,cz,.54,.56,.94);
       }
       const k=tables.length;
@@ -163,15 +163,15 @@ export function addTeaGuests(scene,seats,extras,register=()=>{}) {
       [26.44,-14.7,-.75,.96],[28.89,-14.59,.14,.95],
       [30.3,-15.42,-.9,1],[31.26,-14.8,.52,.96,0xffefcf],
       [32.92,-14.54,-.36,1],[32.07,-15.46,.78,.88],
-      [30.86,-21.86,.96,.92]
+      [29.3,-15.52,.96,.92]
     ],
     usthad:[
       [22.52,-15.55,.85,1.01],[25.84,-14.48,-.16,.99],
       [29.66,-14.6,-.26,1.01],[32.17,-14.54,-.11,.97]
     ],
     server:[[23.4,-12.45,3.26,1],[26.32,-12.45,2.94,1.03],[30.08,-12.45,3.42,.98],[32.5,-12.45,3.02,1]],
-    maroon:[[23.43,-22.58,.26,.76]],
-    navy:[[23.38,-21.5,2.91,.88]]
+    maroon:[[23.78,-15.42,.26,.76]],
+    navy:[[24.58,-15.45,2.91,.88]]
   };
   const guestPaint=crowdFabric(false);
   for(const [style,items] of Object.entries(people)){

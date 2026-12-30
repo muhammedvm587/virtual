@@ -17,7 +17,7 @@ export function visitors(ms){
   groups.forEach((entries,i)=>{
     const [dx,dz]=paths[i],distance=Math.hypot(dx,dz),pace=1.12+.08*(i%4);
     const duration=distance/pace,heading=Math.atan2(dx,dz);
-    const t=(ms/1000+3.72*i)%(duration*2+7.5);
+    const t=(ms/1000+3.72*i)%(duration*2+2.7);
     const end=t-duration-1.9;
     for(const [,x,y,z,home] of entries){
       let u=0,yaw=home,speed=0;

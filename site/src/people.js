@@ -514,8 +514,8 @@ export function addPeople(scene,register=()=>{}){
       arm.upper.rotation.z+=arm.k*wave*(hello?.65+.26*Math.sin(u*9):.23);
     }
     walkers.forEach(({body,tag,a,b,z,y,pace},i)=>{
-      const seconds=(b-a)/pace,half=seconds+1.6,u=(t+i*3.6)%(2*half),back=u>=half;
-      const elapsed=u%half,turn=Math.max(0,(elapsed-seconds)/1.6);
+      const seconds=(b-a)/pace,half=seconds+.65,u=(t+i*3.6)%(2*half),back=u>=half;
+      const elapsed=u%half,turn=Math.max(0,(elapsed-seconds)/.65);
       const x=(back?b:a)+(back?-1:1)*pace*Math.min(seconds,elapsed);
       body.position.set(x,y,z);
       body.rotation.y=(back?-1:1)*PI*(.5-turn*turn*(3-2*turn));

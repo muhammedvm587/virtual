@@ -323,6 +323,7 @@ export async function createWorld(canvas,progress,notify){
   plan.position.z=-32;
   let camera=eye,overview=0,cover=true,third=false,dirty=true,lastVideo=0;
   const network=multiplayer(scene,rides,player,labels,notify,()=>{dirty=true});
+  const serve=tableService(districts.tea,diningSeats,labels,player,notify);
   const swim=swimmingCourse(scene,player,notify);
   const track=buildRaceMarkers(scene);
   const actors=new Map();
@@ -488,6 +489,7 @@ export async function createWorld(canvas,progress,notify){
     doorFrame=time;
     if(network.update(time))changed=true;
     if(playing&&!overview){
+      if(serve(time,network.diners()))changed=true;
       if(animateVisitors(time,player,compact,network.now()))changed=true;
       if(rides.animate(time,network.now()))changed=true;
       if(third && !rides.active && time-idleFrame>50){changed=true;idleFrame=time}
@@ -519,5 +521,65 @@ export async function createWorld(canvas,progress,notify){
     toggleTime(){setNight(!dark);draw(performance.now());return dark},
     get overview(){return overview},get third(){return third},
     toggleCamera(){third=!third;dirty=true;return third}
+  };
+}
+
+function tableService(room,seats,labels,player,notify){
+  const waiter=createPerson('visitor'),tag=labels.add('Chaya service',false);
+  room.add(waiter);
+  const home=[27.75,-14.24];
+  let x=home[0],z=home[1],order=null,route=[],back=[],served=false,last=0,wait=0;
+  const seen=new Map();
+  function returns(){
+    route=back.reverse();back=[];order=null;wait=0;
+  }
+  return (time,others)=>{
+    const dt=Math.min(.15,(time-last)/1000);last=time;
+    const seated=new Map();
+    if(player.seated?.table)seated.set('me',{seat:player.seated,holding:player.chaya});
+    for(const other of others){
+      if(other.pose!=='sit')continue;
+      const seat=seats.find(s=>Math.hypot(s.x-other.x,s.z-other.z)<.12);
+      if(seat)seated.set(other.id,{seat,holding:other.chaya});
+    }
+    for(const [key,seat] of seen)if(seated.get(key)?.seat!==seat)seen.delete(key);
+    if(order && seated.get(order.key)?.seat!==order.seat)returns();
+    for(const [key,{seat,holding}] of seated)if(holding)seen.set(key,seat);
+    if(!order&&!route.length){
+      for(const [key,{seat}] of seated){
+        if(seen.has(key))continue;
+        seen.set(key,seat);order={key,seat};served=false;
+        const {x:tx,z:tz}=seat.table;
+        const aisle=tx<24?24.05:tx>32?31.45:27.75;
+        route=[[home[0],-16.55],[aisle,-16.55],[aisle,tz],[tx+Math.sign(aisle-tx)*1.21,tz]];
+        back=[home];wait=0;
+        if(key==='me')notify('Your chaya is on its way. Stay seated for delivery.',2700);
+        break;
+      }
+    }
+    const moving=route.length>0;
+    if(moving){
+      const [a,b]=route[0],dx=a-x,dz=b-z,d=Math.hypot(dx,dz);
+      if(d>.001)waiter.rotation.y=Math.atan2(dx,dz);
+      if(d<=dt*1.85){x=a;z=b;route.shift();if(order)back.push([x,z])}
+      else{x+=dx/d*dt*1.85;z+=dz/d*dt*1.85}
+    }else if(order){
+      wait+=dt;
+      const seat=order.seat;
+      waiter.rotation.y=Math.atan2(seat.x-room.position.x-x,seat.z-room.position.z-z);
+      if(!served&&wait>.55){
+        served=true;
+        if(order.key==='me' && player.seated===seat){
+          player.chaya=true;
+          notify('Chaya served! Tap Drink or press Q. Stand when ready.',4500);
+        }
+      }
+      if(wait>1.35)returns();
+    }else waiter.rotation.y=Math.PI;
+    waiter.position.set(x,.055,z);
+    tag.position.set(room.position.x+x,1.98,room.position.z+z);
+    posePerson(waiter,{time:time/1000,speed:moving?2.8:0});
+    poseTea(waiter,!!order&&!served,false,time);
+    return moving||!!order;
   };
 }

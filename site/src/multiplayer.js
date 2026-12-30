@@ -234,7 +234,7 @@ export function multiplayer(scene,rides,player,labels,notify,markDirty){
       parked:v && !v.race?{id:v.id,x:v.x,z:v.z,yaw:v.yaw}:parked})],{type:'application/json'}));
   });
   window.addEventListener('pageshow',()=>{if(name&&!active){active=true;poll()}});
-  return {join,update,own,claim,park,race,quiz,positions:()=>Array.from(guests.values(),g=>({x:g.x,z:g.z})),now:()=>serverClock===null?Date.now():serverClock+performance.now(),
+  return {join,update,own,claim,park,race,quiz,diners:()=>Array.from(guests.values(),g=>g.state),positions:()=>Array.from(guests.values(),g=>({x:g.x,z:g.z})),now:()=>serverClock===null?Date.now():serverClock+performance.now(),
     onRace(callback){raceUpdate=callback},setOverview(value){
     if(value && !overhead && name)makeState();
     overhead=!!value;
