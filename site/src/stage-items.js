@@ -45,21 +45,6 @@ export function addStageItems(scene,box,canvasMap,surface,extras){
   }
   solid(tx,tz,.45,.6,1.45);
 
-  // Equipment under a blue tarpaulin, with creases and a gathered foot.
-  const g=new T.CylinderGeometry(.36,.56,1.9,18,8);
-  const p=g.attributes.position;
-  for(let i=0;i<p.count;i++){
-    const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
-    const a=Math.atan2(z,x),k=1+.13*Math.sin(a*7+y*4)+.07*Math.sin(a*3-y*9);
-    p.setXYZ(i,x*k,y+(y>.9?.09*Math.sin(a*2):0),z*k);
-  }
-  g.computeVertexNormals();
-  const tarp=new T.Mesh(g,new T.MeshPhongMaterial({color:0x1244c4,shininess:70,specular:0x7fa0ff,side:T.DoubleSide}));
-  tarp.position.set(-18.1,deck+.95,-54);
-  tarp.castShadow=true;scene.add(tarp);
-  box(-18.1,deck+.2,-54,.98,.05,.98,0xc9a14a);
-  solid(-18.1,-54,1.05,1.05,2);
-
   // Green steps in front of the stage (decoration; use the end stairs to climb).
   for(const dz of [-.5,.5])box(-16.84,.55,-55.3+dz,.07,1.1,.07,green);
   for(let i=0;i<4;i++)box(-16.84+(3-i)*.07,.2+i*.26,-55.3,.26,.06,1.0,i%2?green:0x8a6c48);

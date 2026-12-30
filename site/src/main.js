@@ -440,6 +440,7 @@ document.addEventListener('fullscreenchange',()=>{
 });
 function progress(value,message){
   if(get('enter').disabled)get('enter').textContent='Loading campus '+value+'%';
+  document.documentElement.style.setProperty('--load-width',value+'%');
   get('meter').value=value;
   update(get('status'),message+' · '+value+'%');
 }

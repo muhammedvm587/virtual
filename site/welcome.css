@@ -55,3 +55,17 @@
 #app #title{-webkit-text-stroke:.6px}
 @media(min-width:560px) and (max-width:800px){#app{--gutter:48px}}
 @media(max-height:420px){#app[data-mode=ready] header{display:none}#app[data-mode=ready] #intro{max-height:calc(100dvh - 15px)}}
+
+/* The loading rail stays visible while visitors choose a name or a room. */
+#load:not([hidden]){padding:0 0 8px}
+#load #status{font-size:13px;line-height:1.3;margin:4px 0 7px;color:#ffdbad}
+#load #meter{display:block;width:100%;height:5px;border:0;border-radius:8px;background:#ffffff26;appearance:none;overflow:hidden}
+#meter::-webkit-progress-bar{background:transparent}
+#meter::-webkit-progress-value{background:linear-gradient(90deg,#ff925f,#ffe096);transition:width .28s ease}
+#meter::-moz-progress-bar{background:#ffbe79}
+#enter:disabled{position:relative;overflow:hidden;cursor:progress;opacity:.95}
+#enter:disabled:after{content:'';position:absolute;bottom:0;left:0;height:5px;background:#09534e;width:var(--load-width,1%);transition:width .28s ease}
+@media(prefers-reduced-motion:no-preference){
+  #load #status:before,#enter:disabled:before{content:'';display:inline-block;width:12px;height:12px;vertical-align:middle;margin-right:9px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:campus-spin .85s linear infinite}
+}
+@keyframes campus-spin{to{transform:rotate(360deg)}}
