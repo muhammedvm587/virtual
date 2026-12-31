@@ -51,6 +51,7 @@ function showOutfit(choice){
   style=choice;
   for(const button of document.querySelectorAll('[data-outfit]'))
     button.setAttribute('aria-pressed',button.dataset.outfit===choice);
+  if(!world)return;
   if(!preview){
     const camera=new T.PerspectiveCamera(32,392/580,.05,20);
     camera.position.set(.1,1.1,3.68);camera.lookAt(0,.89,0);
@@ -58,12 +59,12 @@ function showOutfit(choice){
     const light=new T.DirectionalLight(0xffe8ce,2.18);
     light.position.set(3,5,4);
     scene.add(light,new T.HemisphereLight(0xf2faff,0xffdfcb,2.03));
-    const renderer=new T.WebGLRenderer({canvas:get('portrait'),antialias:true,alpha:true});
+    scene.background=new T.Color(0x50817d);
     const cache=new Map();
     preview=outfit=>{
       if(!cache.has(outfit))cache.set(outfit,createPerson(outfit));
       const model=cache.get(outfit);model.rotation.y=.32;
-      scene.add(model);renderer.render(scene,camera);scene.remove(model);
+      scene.add(model);world.portrait(scene,camera,get('portrait'));scene.remove(model);
     };
   }
   preview(choice);
@@ -90,6 +91,7 @@ get('enter').onclick=()=>{
     started=true;
     get('welcome').hidden=true;get('resume').hidden=false;
     get('title').textContent='Walk paused';
+    // The entry view has already been drawn during loading.
     travel(6);
     chat.start(name);
     notify('Welcome, '+name+'. '+(touch?'Use the joystick to walk and swipe to look.':'Walk with the arrow keys or WASD. Press M for places or V to see your outfit.'),6500);
@@ -234,7 +236,7 @@ get('sky').onclick=get('time').onclick=lighting;
 get('auto-time').onclick=automatic;
 get('campus-time').onclick=()=>world.climate.mode==='auto'?lighting():automatic();
 function syncClock(){
-  if(world && !document.hidden && world.syncTime())displayClock();
+  if(started && world && !document.hidden && world.syncTime())displayClock();
 }
 document.addEventListener('visibilitychange',syncClock);
 get('time').hidden=true;
@@ -481,7 +483,10 @@ document.addEventListener('fullscreenchange',()=>{
   get('fullscreen').setAttribute('aria-label',get('fullscreen').title);
   get('expand-icon').setAttribute('d',full?'M8 3v6H3M21 9h-5V3M16 21v-6h5M3 15h5v6':'M3 9V4h5M16 4h5v5M21 15v5h-5M8 20H3v-5');
 });
+let lastProgress=-1;
 function progress(value,message){
+  if(lastProgress===value)return;
+  lastProgress=value;
   if(get('enter').disabled)get('enter').textContent='Loading campus '+value+'%';
   document.documentElement.style.setProperty('--load-width',value+'%');
   get('meter').value=value;
@@ -509,6 +514,7 @@ if(location.protocol!=='file:'){
       park:()=>!boarding && (!world.rides.active || leaveRide()),
       arrival(){anchor=null;arrive(locate(player.x,player.floor,player.z),true)}});
     paintMap=createMinimap(get('minimap'),(await overview)||world.topView());
+    if(outfits.open)showOutfit(style);
     get('enter').disabled=false;
     get('enter').textContent='Enter campus →';
     progress(100,'Ready');

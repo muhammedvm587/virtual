@@ -313,6 +313,24 @@ export class CampusCollision {
     return ground;
   }
 
+  // A camera can look over steps. Check the sight line against walls and
+  // pillars directly instead of performing a full walking simulation.
+  cameraRange(x,z,eye,s,c) {
+    const distance=2.76;
+    for(let i=1;i<=23;i++){
+      const d=i*.12, tx=x+s*d, tz=z+c*d, n=-tz, y=eye+d*.25;
+      for(const b of this.solids.get(key(tx,n))||empty){
+        if(y<b.low-.1||y>b.high+.1)continue;
+        if(tx>b.a&&tx<b.b&&n>b.c&&n<b.d)return d-.12;
+      }
+      for(const b of this.dynamic){
+        if(b.w<=0||b.d<=0||y>b.maxY+.1||y<b.minY-.1)continue;
+        if(Math.abs(tx-b.x)<b.w/2+.12&&Math.abs(tz-b.z)<b.d/2+.12)return d-.12;
+      }
+    }
+    return distance;
+  }
+
   move(x, z, dx, dz, feetY = 0) {
     let ground = this.floor(x,z,feetY);
     const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))/.085));
@@ -327,7 +345,14 @@ export class CampusCollision {
         }
       }
       const y = this.floor(tx,tz,ground);
-      if (Math.abs(y-ground) > stepHeight) return false;
+      if (Math.abs(y-ground) > stepHeight) {
+        // Low open edges of the two teaching verandas facing the buses.
+        // Leave the pond, upper galleries and all physical walls protected.
+        const lip=Math.max(ground,y)===.43 && Math.min(ground,y)>=0 &&
+          ((tx>=-32&&tx<=-5&&Math.abs(n-15)<.09) ||
+           (n>=15&&n<=42&&Math.abs(tx+28)<.09));
+        if(!lip)return false;
+      }
       // Rideable vehicles update their boxes in place, independent of the
       // static cells. Permit walking away if a vehicle moved onto the player.
       for(const b of this.dynamic){

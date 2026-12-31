@@ -32,7 +32,7 @@ import { mapArea } from './minimap.js';
 
 const cinematic=localStorage.getItem('campus.graphics')==='cinematic';
 const compact = !cinematic;
-const mobileDetail=compact && (matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints>0);
+const mobileDetail=compact && ((navigator.deviceMemory||8)<=4 || matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints>0);
 
 // Share the original vertex buffers and animation joints. Only the distant index list changes.
 function crowdLevels(scene){
@@ -323,6 +323,7 @@ export async function createWorld(canvas,progress,notify){
   venue.extras.push(...districts.extras);
   const event=festival(scene,venue.extras,districts.bulbs);
   const labels=nameplates(scene);
+  progress(79,'Preparing vehicles');await yieldFrame();
   const rides=addRides(scene,campus,venue.extras);
   const seats=addSeats(scene);
   const diningSeats=[];
@@ -332,11 +333,14 @@ export async function createWorld(canvas,progress,notify){
   for(const obj of [...districts.bounds,...diningSeats]){obj.x+=teaX;obj.z+=teaZ}
   venue.extras.push(...districts.bounds);
   seats.push(...diningSeats);
+  progress(81,'Opening classrooms');await yieldFrame();
   moveRooms(campus,scene,venue.extras,seats);
   rearHall(campus,scene,venue.extras,seats);
+  progress(83,'Preparing hallways');await yieldFrame();
   const doors=frontRooms(campus,scene,venue.extras,seats);
   addConferenceHall(scene,venue.extras,seats);
   await yieldFrame();
+  progress(85,'Building seats');await yieldFrame();
   addAudience(scene,seats,venue.extras,labels.register,compact);
   const updateCrowd=crowdLevels(scene);
   quizSigns(scene,venue.extras);
@@ -346,6 +350,7 @@ export async function createWorld(canvas,progress,notify){
   const player=new Visitor(terrain,seats);
   progress(88,'Preparing paths and seating');
   if(compact)lightLandscape(campus);
+  progress(89,'Preparing gardens');await yieldFrame();
   foliage(scene,campus,compact);
   if(cinematic){
     renderer.toneMapping=THREE.AgXToneMapping;
@@ -360,6 +365,7 @@ export async function createWorld(canvas,progress,notify){
   });
   const daylight=addDaylight(scene,renderer);
   const pondView=reflectPond(renderer,scene,districts.water);
+  progress(92,'Preparing visitors');await yieldFrame();
   const animateVisitors=addPeople(scene,labels.register);
   const eye=new THREE.PerspectiveCamera(65,1,.045,360);
   eye.rotation.order='YXZ';
@@ -383,10 +389,11 @@ export async function createWorld(canvas,progress,notify){
     dirty=true;
   }
   const screen=broadcast(scene,venue,()=>{dirty=true},notify);
-  let scale=1, baseRatio=1, sampleStart=0, samples=0, previous=0, fastWindows=0;
+  let scale=mobileDetail?.74:compact?.88:1, baseRatio=1, sampleStart=0, samples=0, previous=0, fastWindows=0;
   function adapt(time,playing){
     if(cinematic)return;
     // Measure animation callbacks, not optional draws while standing still.
+    if(playing && previous && time-previous>750 && scale>.58){scale=.58;renderer.setPixelRatio(baseRatio*scale);dirty=true}
     if(!playing || overview || !previous || time-previous>750){
       previous=playing&&!overview?time:0;
       sampleStart=time;samples=fastWindows=0;return;
@@ -408,8 +415,9 @@ export async function createWorld(canvas,progress,notify){
     const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);
     const aspect=w/h;
     baseRatio=Math.min(devicePixelRatio,cinematic?2:compact?.95:1.2,Math.sqrt((cinematic?4100000:mobileDetail?320000:compact?405000:1150000)/(w*h)));
-    renderer.setPixelRatio(baseRatio*scale);
-    renderer.setSize(w,h,false);
+    if(renderer.getPixelRatio()!==baseRatio*scale)renderer.setPixelRatio(baseRatio*scale);
+    const dimensions=renderer.getSize(new THREE.Vector2());
+    if(dimensions.x!==w||dimensions.y!==h)renderer.setSize(w,h,false);
     eye.aspect=aspect;
     eye.fov=cover?Math.min(95,Math.max(53,THREE.MathUtils.radToDeg(2*Math.atan(.85/aspect)))):overview===1?Math.min(91,Math.max(45,55/aspect)):66;
     eye.updateProjectionMatrix();
@@ -460,35 +468,42 @@ export async function createWorld(canvas,progress,notify){
   }
   function setNight(on){applyClimate(on?'night':'day')}
   applyClimate('auto');
+  let chase=2.76,chaseTime=-Infinity;
+  // Avoid filling the GPU command queue on integrated and mobile graphics.
+  const gl=renderer.getContext(),pending=[];
+  function gpuReady(){
+    while(pending.length){
+      if(gl.clientWaitSync(pending[0],0,0)===gl.TIMEOUT_EXPIRED)break;
+      gl.deleteSync(pending.shift());
+    }
+    return pending.length<2;
+  }
   function draw(time){
     if(!cover && camera===eye){
       const {x,z,yaw,pitch,air,speed,seated,floor}=player;
       const swimming=player.swimming && !overview;
       eye.position.set(x,player.eye+(swimming?.026*Math.sin(time*.0033):0),z);
       eye.rotation.set(pitch,yaw,0,'YXZ');
-      actor.visible=false;
+      if(actor)actor.visible=false;
       if(rides.active){
         const cam=rides.camera(yaw);
         eye.position.set(cam.x,cam.y,cam.z);
         eye.rotation.set(pitch+cam.pitch,cam.yaw,0,'YXZ');
       }else if(third && !overview){
         const s=Math.sin(yaw),c=Math.cos(yaw);
-        let range=0;
-        // Shorten the chase camera at walls and drop to eye level in narrow rooms.
-        for(let i=1;i<=23;i++){
-          const d=i*.12;
-          const pos=terrain.move(x+s*range,z+c*range,s*.12,c*.12,floor);
-          if(Math.hypot(x+s*d-pos.x,z+c*d-pos.z)>.01)break;
-          range=d;
-        }
-        if(range>1.05){
+        const limit=terrain.cameraRange(x,z,player.eye,s,c);
+        // Pull in immediately at a wall, ease back out past a column.
+        const dt=Math.max(0,time-chaseTime);chaseTime=time;
+        chase=dt>500?limit:Math.min(limit,chase+(limit-chase)*(1-Math.exp(-dt/130)));
+        const range=chase,blend=Math.min(1,range/1.6);
+        eye.position.set(x+s*range,player.eye+blend*(swimming?.8:.32)+range*.17,z+c*range);
+        eye.rotation.x=pitch-.32*blend;
+        if(range>.65){
           actor.visible=true;
           actor.position.set(x,seated?seated.y-1.19:floor+air,z);
           actor.rotation.y=(seated?.yaw??yaw)+Math.PI;
           posePerson(actor,{sitting:!!seated,swimming,jumping:air>0,speed,time:time/1000});
           poseTea(actor,player.chaya,player.sipping,time);
-          eye.position.set(x+s*range,player.eye+(swimming?.8:.32)+range*.17,z+c*range);
-          eye.rotation.x=pitch-.32;
         }
       }
     } else if(actor)actor.visible=false;
@@ -502,6 +517,10 @@ export async function createWorld(canvas,progress,notify){
     screen.project(camera);
     updateCrowd(camera);
     renderer.render(scene,camera);
+    if(compact&&pending.length<2){
+      const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+      if(fence){pending.push(fence);gl.flush()}
+    }
     scene.fog.density=density;
     dirty=false;
   }
@@ -550,14 +569,69 @@ export async function createWorld(canvas,progress,notify){
     }
     const status=screen.update(player.x,player.z,playing && !overview);
     if(changed || dirty || (status.render && time-lastVideo>33) || (playing && pondView.ripple(time))){
+      if(compact&&!gpuReady()){dirty=true;return status}
       draw(time);lastVideo=time;
     }
     return status;
   }
   window.addEventListener('resize',()=>{resize();if(!cover)draw(performance.now())});
-  progress(95,'Lighting the grounds');
-  resize();
-  return {player,visit,outfit,tick,topView,screen,rides,network,swim,labels,track,
+  progress(94,'Lighting the grounds');
+  visit(6);
+  eye.position.set(player.x,player.eye,player.z);
+  eye.rotation.set(player.pitch,player.yaw,0,'YXZ');
+  eye.updateMatrixWorld();
+  scene.updateMatrixWorld(true);
+  updateCrowd(eye);
+  // Compile the entrance in small groups. Reuse the actual lights and fog,
+  // and leave mesh parents and their world-space transforms untouched.
+  const bounds=new THREE.Frustum().setFromProjectionMatrix(
+    new THREE.Matrix4().multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse));
+  const meshes=[],lights=[];
+  scene.traverseVisible(o=>{
+    if(o.isLight)lights.push(o);
+    if((o.isMesh||o.isSprite||o.isLine)&&(!o.frustumCulled||bounds.intersectsObject(o)))meshes.push(o);
+  });
+  const batch=new THREE.Scene();
+  batch.matrixWorldAutoUpdate=false;
+  batch.fog=scene.fog;batch.environment=scene.environment;
+  const shadow=renderer.shadowMap.needsUpdate;
+  renderer.shadowMap.needsUpdate=false;
+  renderer.setScissorTest(true);renderer.setScissor(0,0,4,4);
+  try{
+    for(let i=0;i<meshes.length;i+=48){
+      batch.children=lights.concat(meshes.slice(i,i+48));
+      await yieldFrame();
+      if(gl.isContextLost())throw Error('WebGL context lost');
+      await renderer.compileAsync(batch,eye);
+      renderer.render(batch,eye);
+      progress(95+Math.floor(i*4/meshes.length),'Preparing entrance');
+    }
+  }finally{
+    renderer.setScissorTest(false);renderer.shadowMap.needsUpdate=shadow;
+    batch.children=[];
+  }
+  progress(99,'Drawing entrance');
+  await yieldFrame();
+  draw(performance.now());
+  while(pending.length){
+    if(gl.isContextLost())throw Error('WebGL context lost');
+    gpuReady();
+    if(pending.length)await new Promise(resolve=>setTimeout(resolve,16));
+  }
+  await yieldFrame();
+  // The outfit dialog covers the game, so reuse its WebGL context.
+  function portrait(model,cam,dest){
+    const viewport=renderer.getViewport(new THREE.Vector4());
+    const ratio=renderer.getPixelRatio();
+    const h=Math.min(viewport.w,viewport.z/cam.aspect),w=h*cam.aspect;
+    try{
+      renderer.setViewport(0,0,w,h);
+      renderer.render(model,cam);
+      dest.getContext('2d').drawImage(canvas,0,canvas.height-Math.floor(h*ratio),
+        Math.floor(w*ratio),Math.floor(h*ratio),0,0,dest.width,dest.height);
+    }finally{renderer.setViewport(viewport);dirty=true}
+  }
+  return {player,visit,outfit,portrait,tick,topView,screen,rides,network,swim,labels,track,
     get night(){return dark},get climate(){return climate},
     syncTime(auto=false){
       const now=network.now();

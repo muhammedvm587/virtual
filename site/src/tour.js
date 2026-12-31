@@ -132,6 +132,7 @@ export class Visitor {
     const moving=!!(length || this.jumpTime || this.speed);
     const fast=this.run || this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
     const pace=this.swimming?(fast?4.1:2.45):(fast?7.7:4.2);
+    const startX=this.x,startZ=this.z,elapsed=dt;
     this.speed=Math.min(1,length)*pace;
     const c=Math.cos(this.yaw),s=Math.sin(this.yaw);
     const dx=(c*a-s*f)*pace/Math.max(1,length);
@@ -150,6 +151,8 @@ export class Visitor {
         if(!this.air)this.jumpTime=0;
       }
     }
+    // Animate the distance covered, not the key held against a wall.
+    if(elapsed>0)this.speed=Math.min(this.speed,Math.hypot(this.x-startX,this.z-startZ)/elapsed);
     return moving;
   }
 }
