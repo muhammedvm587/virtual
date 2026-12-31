@@ -69,6 +69,13 @@ try{
    assert.equal(cruise.vehicles.find(v=>v.id==='liner').z,350);
    const joined=await send(1,{pose:'walk',deck:[1,5,0],x:-77,z:355,y:6.02});
    assert.equal(joined.moves.filter(row=>row[6]==='liner').length,1);
+   const a=await send(2,{pose:'walk',x:69,y:6.02,z:210,deck:[0,-22,0,'cargo1']});
+   const b=await send(3,{pose:'walk',x:124,y:6.02,z:210,deck:[0,-22,0,'cargo2']});
+   for(const [id,ship] of [[a.id,'cargo1'],[b.id,'cargo2']]){
+     const index=known[3].roster.findIndex(([key])=>key===id);
+     assert.equal(b.moves[index][8][3],ship);
+   }
+   console.log('Separate ship identifiers preserved for identical cabin positions');
    await send(0);
    console.log('One pilot and 99 deck passengers synchronized in public packets');
  }

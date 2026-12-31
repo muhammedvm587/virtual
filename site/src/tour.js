@@ -47,7 +47,7 @@ export const places = [
   ...boats.slice(0,2).map(v=>[v.label,'Press R or tap Ride to sail. Dock to return to the pier.']),
   ['Coast loop','Follow the two-lane road to the beach or take the middle shortcut.'],
   ...ships.map(v=>[(v.cruise?'Cruise ship':'Container ship')+' · '+v.label,
-    v.cruise?'Walk through the lounge to the bow. R pilots a free ship. E returns to the jetty.':'Tap Ride or press R. Sail straight past the jetty before turning. Dock to return.']),
+    v.cruise?'Walk through the lounge to the bow. R pilots a free ship. E returns to the jetty.':'Exit the cabin through the centre door. Follow either side to the bow. R pilots, E returns to shore.']),
   ['Sea swimming','Swim toward the beach or climb onto any jetty. Use Run to swim faster.']
 ];
 export const airborne = new Set([1,4,16]);

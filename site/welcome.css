@@ -112,3 +112,13 @@
 #app.passenger #jump,#app.passenger #view{display:none}
 #app.touch.passenger #sit{width:auto;padding:0 12px}
 #app.touch.passenger #actions #ride{position:static;transform:none}
+
+#environment{overflow:auto}
+#environment label{display:flex;align-items:center;gap:9px;min-height:50px;border-bottom:1px solid #ffffff22;font-size:15px}
+#environment select,#environment input{margin-left:auto;max-width:50%;accent-color:#ffbd76}
+#environment select{color:#fff;background:#21444e;padding:7px;border:1px solid #ffffff42;border-radius:8px}
+#environment input[type=checkbox]{width:23px;height:23px}
+#environment output{color:#ffd697;font-size:12px}
+#environment p{font-size:13px;line-height:1.45;color:#bdd6dc}
+#environment .primary{width:100%}
+@media(max-width:470px){#environment input[type=range]{width:30%}}

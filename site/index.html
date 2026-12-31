@@ -64,6 +64,7 @@
         <select id="quality" aria-label="Graphics"><option value="auto">Adaptive graphics</option><option value="cinematic">Cinematic graphics</option></select><button id="start" class="primary">Resume walk <span>→</span></button>
         <button class="glass" id="paused-map">Places</button>
         <button class="glass" id="paused-races">Races</button>
+        <button class="glass" id="world-options">Settings</button>
         <button class="glass" id="edit">Change outfit</button>
       </div>
       <button id="retry" class="primary" hidden>Try again</button>
@@ -185,6 +186,18 @@
       <form id="chat-compose">
         <input id="chat-message" type="text" maxlength="240" required placeholder="Write a message…" aria-label="Write a message" autocomplete="off" enterkeyhint="send" autofocus>
         <button type="submit" id="chat-send" class="primary">Send</button>
+      </form>
+    </dialog>
+    <dialog id="environment" aria-labelledby="env-heading">
+      <form method="dialog">
+        <div class="dialog-head"><h2 id="env-heading">World settings</h2><button class="close" aria-label="Close settings">×</button></div>
+        <label>Lighting<select id="env-light"><option value="auto">Kerala time</option><option value="day">Day</option><option value="night">Night</option></select></label>
+        <label>Weather<select id="env-weather"><option value="auto">Auto · simulated</option><option value="clear">Clear</option><option value="mist">Sea mist</option><option value="rain">Rain</option></select></label>
+        <label>Game sounds<input type="checkbox" id="env-sound"></label>
+        <label>Volume <output id="env-level"></output><input type="range" id="env-volume" min="0" max="100"></label>
+        <label>Look sensitivity <output id="env-sensitivity"></output><input type="range" id="env-look" min="40" max="180" step="5"></label>
+        <p>These settings apply to your device. Voice chat and stage audio have their own controls.</p>
+        <button class="primary">Done</button>
       </form>
     </dialog>
     <dialog id="outfits" aria-labelledby="outfit-title">

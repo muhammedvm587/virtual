@@ -1,3 +1,4 @@
+import {makeRain,conditions,listen} from './environment.js';
 import {aboard} from './deck.js';
 import {createCoast} from './coast.js';
 import {coastStops} from './coast-plan.js';
@@ -455,6 +456,8 @@ export async function createWorld(canvas,progress,notify){
     actor=actors.get(name);
     dirty=true;
   }
+  const rainfall=makeRain(scene,mobileDetail);
+  let weather='clear';
   const screen=broadcast(scene,venue,()=>{dirty=true},notify);
   let scale=mobileDetail?.68:compact?.8:1, baseRatio=1, sampleStart=0, samples=0, previous=0, fastWindows=0;
   function adapt(time,playing){
@@ -512,8 +515,8 @@ export async function createWorld(canvas,progress,notify){
     const source=cameras.get(id);
     network.setOverview(airborne.has(id));
     cover=false;overview=airborne.has(id)?id:0;camera=id===16?plan:eye;
-    if(id===57){
-      aboard(player,rides.vehicles.find(v=>v.cruise));resize();return;
+    if(pickups.get(id)?.ship){
+      aboard(player,rides.vehicles.find(v=>v.place===id));resize();return;
     }
     if(custom[id]){
       const parked=pickups.has(id)?rides.pickup(pickups.get(id).id):null;
@@ -586,6 +589,7 @@ export async function createWorld(canvas,progress,notify){
     network.own(actor);
     labels.draw(camera,!cover && !overview);
     const density=scene.fog.density;
+    if(!overview&&weather!=='clear')scene.fog.density=weather==='mist'?.022:.014;
     if(camera===plan)scene.fog.density=.00125;
     screen.project(camera);
     // Skip distant vehicles before traversing their wheels and trim.
@@ -647,6 +651,10 @@ export async function createWorld(canvas,progress,notify){
         eye.updateProjectionMatrix();changed=true;
       }
     }
+    const current=conditions(network.now());
+    if(current!==weather){weather=current;changed=true}
+    if(rainfall(time,player,rides.active,weather,playing&&!overview))changed=true;
+    listen(time,player,rides.active,weather,playing&&!overview,rides.vehicles);
     if(coast(time,player.z,climate.darkness))changed=true;
     const status=screen.update(player.x,player.z,playing && !overview);
     if(changed || dirty || (status.render && time-lastVideo>33) || (playing && pondView.ripple(time))){
@@ -719,6 +727,7 @@ export async function createWorld(canvas,progress,notify){
       if(!auto && Math.floor(now/60000)===minute)return false;
       applyClimate(auto?'auto':climate.mode,now);draw(performance.now());return true;
     },
+    setLighting(mode){applyClimate(mode);dirty=true},
     toggleTime(){setNight(!dark);draw(performance.now());return dark},
     get overview(){return overview},get third(){return third},
     toggleCamera(){third=!third;dirty=true;return third}

@@ -35,3 +35,36 @@ const moving=await send(1,{z:350,speed:10});
 assert.equal(moving.vehicles.find(v=>v.id==='liner').z,350);
 assert.equal(moving.vehicles.find(v=>v.id==='liner').owner,captain.id);
 console.log('Cabin, railings, passenger movement, ship turn, ownership and travel passed');
+
+// Run separate voyages. Cabin coordinates must stay relative to their own ship.
+for(const home of ships.slice(1)){
+ const vessel={...home};
+ const walker={keys:new Set(),spawn:passenger.spawn};
+ aboard(walker,vessel);
+ const d=walker.deck;
+ assert(deckOpen(d.x,d.z,vessel.id));
+ d.x=0;d.z=-22;
+ walkDeck(walker,1,0,1);
+ assert(Math.abs(d.z+18.3)<.01);
+ walkDeck(walker,1.56,-1,0);
+ assert(d.x>5.28&&d.x<6.28);
+ walkDeck(walker,10.3,0,1);
+ assert(d.z>19.1&&d.z<21);
+ walkDeck(walker,1.56,1,0);
+ walkDeck(walker,3,0,1);
+ assert(d.z>27&&d.z<=27.5);
+ assert(!deckOpen(1,8,vessel.id));
+ vessel.z=480;vessel.yaw=Math.PI*1.5;followDeck(walker);
+ assert(Math.abs(walker.x-vessel.x-d.z)<.01);
+ const i=home.place*10;
+ const pilot=await send(i,{vehicle:home.id,x:home.x,z:home.z});
+ const rider=await send(i+1,{vehicle:null,pose:'walk',...deckPose(home,0,-22,0),deck:[0,-22,0,home.id]});
+ assert.equal(rider.players.find(p=>p.id===rider.id).deck[3],home.id);
+ const competing=await send(i+2,{vehicle:home.id,x:home.x,z:home.z});
+ assert.equal(competing.players.find(p=>p.id===competing.id).vehicle,null);
+ const moved=await send(i,{vehicle:home.id,x:home.x,z:400,speed:8});
+ const row=moved.vehicles.find(v=>v.id===home.id);
+ assert.equal(row.owner,pilot.id);
+ assert.equal(row.z,400);
+ console.log(home.label,'crew cabin, side passage, bow and exclusive pilot passed');
+}

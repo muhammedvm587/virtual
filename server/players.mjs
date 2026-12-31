@@ -73,7 +73,7 @@ async function readUpdate(request) {
   }
   const deck=data.deck;
   if(deck!=null && (vehicle!==null||!['stand','walk'].includes(pose)||!Array.isArray(deck)||
-     deck.length!==3||!deckOpen(deck[0],deck[1])||!Number.isFinite(deck[2])||Math.abs(y-6.02)>.01))
+     (deck.length!==3&&deck.length!==4)||!deckOpen(deck[0],deck[1],deck[3])||!Number.isFinite(deck[2])||Math.abs(y-6.02)>.01))
     return fail(400,'Invalid passenger position.');
   const chaya = data.chaya === true && !vehicle && pose !== 'swim';
   return { token, parked, raceAction, wire:data.wire, voice:data.voice,quizAction:data.quizAction, quizKey:data.quizKey, state: { name, outfit, x, y, z, deck, yaw: heading(yaw), speed, pose, vehicle,

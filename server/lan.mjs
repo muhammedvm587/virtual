@@ -14,9 +14,9 @@ const files=new Set([
   '/src/quiz.js','/src/quiz-signs.js','/src/quiz-spots.js','/quiz.css','/media/malayalam.mp4',
   '/src/college.js','/src/front-rooms.js','/src/rear-hall.js','/src/drive-rules.js',
   '/','/index.html','/style.css',
-  ...['campus.bin','entrance.png','academy.png','event.png'].map(name=>'/assets/'+name),
+  ...['surf.wav','campus.bin','entrance.png','academy.png','event.png'].map(name=>'/assets/'+name),
   ...['BufferGeometryUtils','GLTFLoader','three.core','three.module'].map(name=>'/vendor/'+name+'.js'),
-  ...['deck','coast','coast-plan','gardens','audience','ceremony','chat','chaya','collision','conference','districts','library','main','night','people','relocation','tea-guests',
+  ...['environment','deck','coast','coast-plan','gardens','audience','ceremony','chat','chaya','collision','conference','districts','library','main','night','people','relocation','tea-guests',
     'labels','minimap','multiplayer','pond-layout','roads','swim','drive-zone','race-courses','racing','race-markers','climate',
     'rides','seats','stage-items','tour','venue','world'].map(name=>'/src/'+name+'.js')
 ]);

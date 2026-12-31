@@ -1,3 +1,4 @@
+import {prefs,saveSettings,unlock} from './environment.js';
 import {berth,ships} from './coast-plan.js';
 import * as T from 'three';
 import { createWorld } from './world.js';
@@ -156,8 +157,8 @@ async function ride(){
   if(world.rides.active){leaveRide();return}
   if(player.seated || player.air)return;
   const v=player.deck?.v||world.rides.near(player.x,player.z);
-  if(v?.cruise&&!player.deck){travel(57);return}
-  if(v?.cruise&&v.occupied){notify('Another player is piloting Malabar Star.');return}
+  if(v?.ship&&!player.deck){travel(v.place);return}
+  if(v?.ship&&v.occupied){notify('Another player is piloting '+v.label+'.');return}
   if(!v){notify('Choose a free vehicle in Places, then move close to it.');return}
   if(!quiz.canRide(v.id)){notify('Unlock '+v.label+' in the coin shop first.');return}
   boarding=true;
@@ -269,17 +270,38 @@ function displayClock(){
 }
 function lighting(){
   if(!world)return;
-  world.toggleTime();displayClock();
+  world.toggleTime();prefs.light=world.climate.mode;saveSettings();displayClock();
   if(active())notify('Manual '+world.climate.phase.toLowerCase()+' view. '+(touch?'Tap Auto to follow campus time.':'Press H to follow campus time.'),2800);
 }
 function automatic(){
   if(!world)return;
-  world.syncTime(true);displayClock();
+  world.syncTime(true);prefs.light='auto';saveSettings();displayClock();
   if(active())notify('Automatic lighting · '+world.climate.clock+' in Kerala',2600);
 }
 get('sky').onclick=get('time').onclick=lighting;
 get('auto-time').onclick=automatic;
 get('campus-time').onclick=()=>world.climate.mode==='auto'?lighting():automatic();
+const options=get('environment');
+get('world-options').onclick=()=>{
+  get('env-light').value=world.climate.mode;
+  get('env-weather').value=prefs.weather;
+  get('env-sound').checked=prefs.effects;
+  get('env-volume').value=prefs.volume;get('env-look').value=prefs.look;
+  readings();options.showModal();
+};
+function readings(){
+  get('env-level').textContent=prefs.volume+'%';
+  get('env-sensitivity').textContent=prefs.look+'%';
+}
+options.oninput=()=>{
+  prefs.weather=get('env-weather').value;
+  prefs.volume=Number(get('env-volume').value);
+  prefs.look=Number(get('env-look').value);
+  prefs.effects=get('env-sound').checked;
+  prefs.light=get('env-light').value;
+  if(world.climate.mode!==prefs.light){world.setLighting(prefs.light);displayClock()}
+  readings();saveSettings();
+};
 function syncClock(){
   if(started && world && !document.hidden && world.syncTime())displayClock();
 }
@@ -299,8 +321,8 @@ function destinations(){
     b.classList.toggle('done',received.has(id));
     const pick=pickups.get(id);
     const busy=pick && world.rides.vehicles.find(v=>v.id===pick.id)?.occupied;
-    b.append(n,label+(airborne.has(id)?' ↗':'')+(busy?(pick.cruise?' · Join voyage':' · In use'):''));
-    if(busy&&!pick.cruise)b.disabled=true;
+    b.append(n,label+(airborne.has(id)?' ↗':'')+(busy?(pick.ship?' · Join voyage':' · In use'):''));
+    if(busy&&!pick.ship)b.disabled=true;
     b.onclick=()=>travel(id);
     grid.append(b);
   });
@@ -368,7 +390,7 @@ function tick(){
     update(tea,player.sipping?'Drinking…':player.chaya?(touch?'Drink':'Q   Drink chaya'):(touch?'Get chaya':'E   Get chaya'));
   }
   setHidden(get('ride'),races.competing || !vehicle || !!world.overview || !!(player.deck&&vehicle.occupied));
-  if(vehicle)update(get('ride'),(touch?'':'R   ')+(world.rides.active?(vehicle.boat?'Dock':'Park'):player.deck?'Pilot ship':vehicle.cruise?'Board ship':'Ride '+vehicle.label));
+  if(vehicle)update(get('ride'),(touch?'':'R   ')+(world.rides.active?(vehicle.boat?'Dock':'Park'):player.deck?'Pilot ship':vehicle.ship?'Board ship':'Ride '+vehicle.label));
   const onStage=area===19;
   setHidden(get('stage'),races.competing || world.overview || (!onStage && area!==7));
   update(get('stage'),(touch?'':'X   ')+(onStage?'Audience':'On stage'));
@@ -391,6 +413,7 @@ function pause(){
 }
 function resume(){
   if(active() || !started || document.querySelector('dialog[open]'))return;
+  unlock();
   app.dataset.mode='playing';
   document.activeElement?.blur();
   if(!touch && !world.overview && canvas.requestPointerLock && !locked()){
@@ -404,9 +427,9 @@ function action(code){
   if(code==='KeyN'){lighting();return}
   if(code==='KeyH'){automatic();return}
   if(player.deck&&code==='KeyE'){
-    const p=berth(ships[0]);
+    const ship=player.deck.v,p=berth(ships.find(v=>v.id===ship.id));
     player.spawn(p.x,p.z,p.floor,p.yaw,p.pitch);changing=true;anchor=null;
-    notify('Back at the cruise jetty.');return;
+    notify('Back at the '+ship.label+' jetty.');return;
   }
   if(player.deck&&['KeyV','KeyG','Space'].includes(code))return;
   if(code==='KeyG'){races.open();return}
@@ -457,7 +480,7 @@ window.addEventListener('keyup',e=>{
 });
 document.addEventListener('mousemove',e=>{
   if(active() && !chat.visible && locked()){
-    player.look(e.movementX,e.movementY);changing=true;
+    player.look(e.movementX*prefs.look/100,e.movementY*prefs.look/100);changing=true;
   }
 });
 canvas.onpointerdown=e=>{
@@ -471,7 +494,7 @@ canvas.onpointerdown=e=>{
 };
 canvas.onpointermove=e=>{
   if(!active() || locked() || e.pointerId!==drag?.id)return;
-  const speed=e.pointerType==='touch'?2.15:1.45;
+  const speed=(e.pointerType==='touch'?2.15:1.45)*prefs.look/100;
   player.look((e.clientX-drag.x)*speed,(e.clientY-drag.y)*speed*(e.pointerType==='touch'?.68:1));
   drag.x=e.clientX;drag.y=e.clientY;changing=true;
 };
@@ -565,6 +588,7 @@ if(location.protocol!=='file:'){
   const overview=image.decode().then(()=>image,()=>null);
   createWorld(canvas,progress,notify).then(async result=>{
     world=result;player=world.player;
+    if(prefs.light)world.setLighting(prefs.light);
     races=raceClub(world,{pause,resume,style:()=>style,refresh(){changing=true},
       park:()=>!boarding && (!world.rides.active || leaveRide()),
       arrival(){anchor=null;arrive(locate(player.x,player.floor,player.z),true)}});

@@ -306,16 +306,47 @@ function oceanShip(v){
    put(0,19.3,10,.18,4.2,.18,white);put(0,20.6,10,4,.16,.23,white);
  }else{
    const colors=[0xc64727,0x1d6b70,0xe1a62d,0x295174,0xb74348,0xede1c1];
-   for(let row=0;row<7;row++)for(let col=0;col<5;col++){
-     const x=(col-2)*2.48,z=-14+row*6.08;
+   for(let row=0;row<6;row++)for(let col=0;col<4;col++){
+     const x=(col-1.5)*2.48,z=row<3?-14+row*6.08:6.6+(row-3)*4.9;
+     const depth=row<3?5.95:4.8;
      const levels=2+(row+col+(v.id==='cargo1'?0:2))%3;
      for(let j=0;j<levels;j++){
        const y=7.08+j*2.36,color=colors[(j*5+row*3+col+(v.id==='cargo1'?0:1))%6];
-       put(x,y,z,2.39,2.28,5.95,color);
-       if(col===0||col===4)for(let n=-2.6;n<2.9;n+=.56)put(x+Math.sign(x)*1.2,y,z+n,.07,2.1,.075,color);
+       put(x,y,z,2.39,2.28,depth,color);
+       if(col===0||col===3)for(let n=-depth/2+.23;n<depth/2;n+=.56)put(x+Math.sign(x)*1.2,y,z+n,.07,2.1,.075,color);
      }
    }
-   put(0,10.5,-23,10,9.2,7,white);
+   // Crew cabin, instrument panel and two clear routes around the cargo.
+   const accent=v.id==='cargo1'?0x078879:0xd34a30;
+   put(0,11.8,-23,10,6.6,7,white);
+   put(0,5.98,-23,10,.04,7,0x45606a);
+   put(0,7.18,-26.45,10,2.48,.13,white);
+   put(0,8.44,-23,10,.13,7,0xf7e8c9);
+   for(const side of [-1,1]){
+     put(side*3.45,7.22,-19.5,3.15,2.5,.14,white);
+     put(side*3.45,7.22,-19.59,2.7,1.02,.09,navy);
+     put(side*4.94,6.43,-23,.12,.94,7,white);
+     put(side*4.94,8.16,-23,.12,.56,7,white);
+     for(let z=-26.45;z<-19;z+=1.72)put(side*4.94,7.34,z,.14,2.4,.12,accent);
+     put(side*5.77,5.99,1,.1,.04,39,0xffc650);
+     for(const [x,a,b] of [[6.65,-19.5,21],[5.18,21,28]]){
+       put(side*x,7,(a+b)/2,.11,.11,b-a,white);
+       for(let z=a;z<=b;z+=1.6)put(side*x,6.48,z,.085,1.02,.085,navy);
+     }
+     put(side*5.8,6.51,21,1.6,1.1,.12,white);
+     put(side*5.8,6.51,-19.5,1.6,1.1,.12,white);
+     put(side*2.5,8.34,-23,2.1,.09,.46,0xfff6cb);
+   }
+   put(0,7,28,10.5,.12,.11,white);
+   for(let x=-5;x<=5;x++)put(x,6.48,28,.08,1.02,.08,navy);
+   put(0,6.48,-25.6,6.5,1,1.25,navy);
+   for(let i=-2;i<=2;i++){
+     put(i*1.22,7.31,-25.98,1.07,.62,.13,0x142731);
+     put(i*1.22,7.31,-25.9,.94,.52,.05,i%2?0x28a8aa:0x3078a1);
+     for(let n=-2;n<=2;n++)put(i*1.22+n*.17,7.01,-25.18,.1,.055,.11,n===0?0xf3583d:0xf4da78);
+   }
+   sign(root,v.label.toUpperCase(),0,8.02,-26.3,4.2,0);
+   sign(root,'BOW   ↑',0,8.11,-19.61,2.8,Math.PI);
    for(let y=8;y<15;y+=2)put(0,y,-26.55,8.8,.72,.13,navy);
    put(0,15.5,-23,13,1.35,7.5,navy);put(0,16.4,-23,13.3,.46,7.9,white);
    put(0,11,-28.5,3.6,10,2.9,v.paint);put(0,16,-28.5,3.8,1.4,3,navy);

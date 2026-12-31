@@ -550,10 +550,10 @@ export function addRides(scene,campus,extras) {
   function closest(x,z) {
     const pier=Math.abs(x)<1.65&&Math.abs(z-190)<=2.5;
     const port=shipPier(x,z);
-    if(port&&Math.abs(z-port.z)<4)return vehicles.find(v=>v.id===port.id&&(v.cruise||!v.occupied))||null;
+    if(port&&Math.abs(z-port.z)<4)return vehicles.find(v=>v.id===port.id&&(v.ship||!v.occupied))||null;
     let pick=null,best=pier?2.5:1.64;
     for(const v of vehicles) {
-      if((v.ship && z<180) || (v.occupied&&!v.cruise) || (pier&&!v.boat))continue;
+      if((v.ship && z<180) || (v.occupied&&!v.ship) || (pier&&!v.boat))continue;
       const dx=x-v.x,dz=z-v.z,c=Math.cos(v.yaw),s=Math.sin(v.yaw);
       const distance=Math.hypot(Math.max(0,Math.abs(dx*c-dz*s)-v.width/2),
         Math.max(0,Math.abs(dx*s+dz*c)-v.length/2));
@@ -807,7 +807,7 @@ export function addRides(scene,campus,extras) {
     let dirty=false;
     function spring(v){
       if(v.boat){
-        if(v.cruise){
+        if(v.ship){
           v.body.position.y=.06;v.body.rotation.z=0;
           v.body.userData.wake.material.opacity=Math.min(.4,Math.max(0,v.speed)*.04);
           return;
