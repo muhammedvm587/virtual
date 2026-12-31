@@ -534,3 +534,76 @@ export function addPeople(scene,register=()=>{}){
     return true;
   };
 }
+
+// Draw overflow visitors in one animated batch per outfit and posture.
+// Nearby players keep the full joint rig, interactions and glass animation.
+export function remoteCrowd(scene){
+  const batches=new Map(),dummy=new THREE.Object3D();
+  const clock={value:0};
+  const cloth=new THREE.MeshLambertMaterial({vertexColors:true});
+  cloth.onBeforeCompile=shader=>{
+    shader.uniforms.campusClock=clock;
+    shader.vertexShader='uniform float campusClock; attribute vec2 motion;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      float stride=sin(campusClock*9.+motion.y)*motion.x;
+      float side=sign(position.x);
+      float leg=clamp(.91-position.y,0.,1.);
+      float arm=smoothstep(.14,.25,abs(position.x))*smoothstep(.82,.98,position.y)*(1.-smoothstep(.98,1.39,position.y));
+      float swing=side*stride;
+      transformed.z+=swing*(leg*.38-arm*.18);
+      transformed.y+=abs(stride)*.028+leg*max(0.,swing)*.09;
+      transformed.x+=.008*sin(campusClock*2.+motion.y)*smoothstep(.87,1.7,position.y);
+    `);
+  };
+  function make(outfit,pose){
+    const model=build(outfit,true,outfit==='student'?1:0);
+    posePerson(model,{sitting:pose==='sit',swimming:pose==='swim',time:0});
+    model.updateMatrixWorld(true);
+    const pieces=[];
+    model.traverseVisible(o=>{if(o.isMesh)pieces.push(o.geometry.clone().applyMatrix4(o.matrixWorld))});
+    const geometry=mergeGeometries(pieces);
+    for(const g of pieces)g.dispose();
+    // Collapse sub-pixel detail on faces and clothing for the distant tier.
+    const points=geometry.attributes.position,remap=[],cells=new Map(),indices=[];
+    for(let i=0;i<points.count;i++){
+      const key=[points.getX(i),points.getY(i),points.getZ(i)].map(v=>Math.round(v*23)).join('/');
+      if(!cells.has(key))cells.set(key,i);
+      remap.push(cells.get(key));
+    }
+    const src=geometry.index.array;
+    for(let i=0;i<src.length;i+=3){
+      const a=remap[src[i]],b=remap[src[i+1]],c=remap[src[i+2]];
+      if(a!==b&&b!==c&&c!==a)indices.push(a,b,c);
+    }
+    geometry.setIndex(indices);
+    const motion=new THREE.InstancedBufferAttribute(new Float32Array(200),2);
+    geometry.setAttribute('motion',motion);
+    const mesh=new THREE.InstancedMesh(geometry,cloth,100);
+    mesh.name='Online visitors / '+outfit+' / '+pose;
+    mesh.count=0;mesh.frustumCulled=false;scene.add(mesh);
+    return mesh;
+  }
+  return {
+    begin(time){
+      clock.value=time*.001;
+      for(const m of batches.values())m.count=0;
+    },
+    add(g){
+      const p=g.state,pose=p.pose==='sit'||p.pose==='swim'?p.pose:'stand';
+      const key=p.outfit+pose;
+      let m=batches.get(key);
+      if(!m){m=make(p.outfit,pose);batches.set(key,m)}
+      const index=m.count++;
+      dummy.position.set(g.x,g.y,g.z);
+      dummy.rotation.set(0,g.yaw+Math.PI,0);dummy.updateMatrix();
+      m.setMatrixAt(index,dummy.matrix);
+      m.geometry.attributes.motion.setXY(index,pose==='stand'?Math.min(1,Math.abs(p.speed)/3):0,p.id.charCodeAt(0));
+    },
+    finish(){
+      for(const m of batches.values()){
+        m.visible=!!m.count;
+        if(m.count){m.instanceMatrix.needsUpdate=true;m.geometry.attributes.motion.needsUpdate=true}
+      }
+    }
+  };
+}

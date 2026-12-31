@@ -6,6 +6,7 @@ import {commit,read} from '../server/storage.mjs';
 const rooms=new Map();
 
 export default async function handler(req,res){
+ const started=performance.now();
  const url=new URL(req.url,'https://'+req.headers.host);
  url.searchParams.delete('action');
  const route=url.pathname.split('/').pop();
@@ -39,6 +40,7 @@ export default async function handler(req,res){
      if(await commit(room.path,saved,old?.etag))room.winners=winners;
    }else room.winners=winners;
  }
+ if(route==='players')res.setHeader('Server-Timing','game;dur='+Math.round(performance.now()-started));
  response.headers.forEach((v,k)=>res.setHeader(k,v));
  res.status(response.status).end(Buffer.from(await response.arrayBuffer()));
 }

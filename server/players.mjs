@@ -10,7 +10,8 @@ const rooms = new Map();
 let manualReset=0;
 export function resetVehicles(at=Date.now()){manualReset=Math.max(manualReset,at);return manualReset}
 const interval=600000;
-const maxPlayers = 32, lifetime = 8000, maxBytes = 16384;
+export const fleetVersion=now=>manualReset+Math.floor((now-manualReset)/interval)*interval;
+const lifetime = 8000, maxBytes = 16384;
 const outfits = new Set(['student', 'visitor', 'shaikh', 'usthad','ruby','jade']);
 const poses = new Set(['stand', 'walk', 'jump', 'sit', 'swim', 'ride']);
 const vehicleIds = new Set(fleet.map(v => v.id));
@@ -68,7 +69,7 @@ async function readUpdate(request) {
     return fail(400, 'Invalid ride.');
   }
   const chaya = data.chaya === true && !vehicle && pose !== 'swim';
-  return { token, parked, raceAction, voice:data.voice,quizAction:data.quizAction, quizKey:data.quizKey, state: { name, outfit, x, y, z, yaw: heading(yaw), speed, pose, vehicle,
+  return { token, parked, raceAction, wire:data.wire, voice:data.voice,quizAction:data.quizAction, quizKey:data.quizKey, state: { name, outfit, x, y, z, yaw: heading(yaw), speed, pose, vehicle,
     chaya, sipping: chaya && data.sipping === true } };
 }
 
@@ -76,6 +77,7 @@ async function readUpdate(request) {
 // enter snapshots. Tokens, timers and rate limits belong to the session map.
 export function localPlayers(site,room="",cloud=null) {
   if (!cloud && !room && rooms.has(site)) return rooms.get(site);
+  const maxPlayers=room?32:100;
   const sessions = new Map();
   const grade = cloud?.grade || createQuiz(site,room);
   const races = createRaces();
@@ -84,7 +86,7 @@ export function localPlayers(site,room="",cloud=null) {
 
   let fleetAt=0;
   function resetDue(now){
-    const version=manualReset+Math.floor((now-manualReset)/interval)*interval;
+    const version=fleetVersion(now);
     if(version<=fleetAt)return;
     fleetAt=version;
     for(const {id,x,z,yaw} of fleet){
@@ -125,7 +127,7 @@ export function localPlayers(site,room="",cloud=null) {
 
   // No await between checking a seat, committing an owner and taking a
   // snapshot. Two simultaneous requests cannot both win the same ride.
-  async function update({ token, state, leave, parked, raceAction, quizAction, quizKey, voice }) {
+  async function update({ token, state, leave, parked, raceAction, quizAction, quizKey, voice, evaluate=grade }) {
     resetDue(Date.now());
     if(sessions.get(token)?.returning)parked=null;
     if (leave) {
@@ -138,6 +140,10 @@ export function localPlayers(site,room="",cloud=null) {
       if (sessions.size >= maxPlayers) return fail(503, 'Campus is full. Try again shortly.');
       session = { id: randomUUID(), at: now, credit: 8 };
       sessions.set(token, session);
+    }
+    // Never keep an empty session after rejecting a locked vehicle.
+    if(!session.player && ['comet','aurora'].includes(state.vehicle)){
+      sessions.delete(token);return fail(403,'Unlock this vehicle in the shop.');
     }
     // Allow short bursts after a pause, with a sustained limit of 15 Hz.
     session.credit = Math.min(8, session.credit + (now - session.at) * .015);
@@ -204,18 +210,19 @@ export function localPlayers(site,room="",cloud=null) {
     }
     let quiz;
     if(payout && !quizAction && session.quizKey){
-      const wallet=await grade({key:session.quizKey,state:session.player,victory:payout});
+      const wallet=await evaluate({key:session.quizKey,state:session.player,victory:payout});
       if(!wallet.error){delete session.pendingWin;event.prize=wallet}
     }
     if(quizAction){
       if(!session.quizKey && typeof quizKey==='string' && /^[a-f0-9]{32}$/.test(quizKey))session.quizKey=quizKey;
       quiz=competing ? {error:'Finish the race before taking a quiz.'}
-        : await grade({key:session.quizKey,action:quizAction,state:session.player});
+        : await evaluate({key:session.quizKey,action:quizAction,state:session.player});
     }
     if(quiz?.owned)session.owned=quiz.owned;
     if(cloud?.distributed)session.at=now;
     else if (session.timer) session.timer.refresh();
     else session.timer = setTimeout(() => remove(token), lifetime).unref();
+    if(cloud?.batched)return {id,fleetAt,correction,quiz,...event};
     return reply({ id, fleetAt, voice:session.voice?{ids:[...sessions.values()].filter(s=>s.voice).map(s=>s.id),messages:session.inbox?.splice(0)||[]}:undefined, players: Array.from(sessions.values(), s => races.view(s.player)),
       vehicles: [...fleetState.values()], correction, quiz, ...event });
   }
@@ -226,6 +233,7 @@ export function localPlayers(site,room="",cloud=null) {
     races.restore(data.winners);
   };
   update.saved=()=>({fleetAt,vehicles:[...fleetState.values()].map(({id,x,z,yaw})=>({id,x,z,yaw})),winners:races.saved()});
+  update.view=()=>({players:Array.from(sessions.values(),s=>races.view(s.player)),vehicles:[...fleetState.values()]});
   update.snapshot=()=>({fleetAt,sessions:[...sessions],fleet:[...fleetState],race:races.snapshot()});
   update.resume=data=>{
     fleetAt=data.fleetAt||0;

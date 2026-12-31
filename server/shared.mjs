@@ -1,3 +1,4 @@
+import {publicRoom} from './public-room.mjs';
 import {configured,databaseRecord,stageMedia} from './supabase.mjs';
 import {createQuiz} from './quiz.mjs';
 import {randomUUID} from 'node:crypto';
@@ -122,7 +123,21 @@ export const liveStage=configured?{
  commit:manifest.commit
 }:previousStage;
 export const sharedChat=code=>record('chat:'+code,900);
+const publicSaved=permanent('campus:rooms/public.json');
+const publicPlayers=publicRoom({
+ command,grade,
+ async restore(engine){
+   const previous=await record('game:',1800).load();
+   if(previous)engine.resume(previous.data);
+   else engine.restore((await publicSaved.load()||await read('rooms/public.json').catch(()=>null))?.data);
+ },
+ async persist(data){
+   const old=await publicSaved.load();
+   await publicSaved.commit(data,old?.etag);
+ }
+});
 export async function sharedPlayers(request,code,path){
+ if(!code)return publicPlayers(request);
  const store=record('game:'+code,1800);
  const durable=permanent('campus:'+path);
  let quiz;

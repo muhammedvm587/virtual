@@ -72,7 +72,7 @@ export function nameplates(scene){
       let lift=0;
       while(lift<=2*h && used.some(o=>Math.abs(tag.x-o.x)<(width+o.width)*.5+2 &&
         Math.abs(tag.y+lift-o.y)<h+2))lift+=h+3;
-      if(!tag.live && lift>h+4)continue;
+      if(lift>2*h || (!tag.live && lift>h+4))continue;
       used.push({x:tag.x,y:tag.y+lift,width});
       const scale=unit*tag.depth;
       m.position.copy(tag.position);m.position.y+=lift*scale;
