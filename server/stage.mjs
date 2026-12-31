@@ -62,10 +62,10 @@ function readPart(params) {
   return { id, part: +part };
 }
 
-async function readCommand(request, target) {
+async function readCommand(request, target, prefix='part-') {
   if (target) {
     const bytes = await readBody(request, maxPart);
-    return { action: 'chunk', ...target, bytes, key: 'part-' + randomUUID() };
+    return { action: 'chunk', ...target, bytes, key: prefix + randomUUID() };
   }
   const body = await readBody(request, 8192);
   let command;
@@ -120,17 +120,22 @@ async function publish(store, draft, { id, parts, type }) {
   // This also keeps the previous video available while a replacement is checked.
   let size = 0;
   const header = Buffer.alloc(256);
-  for (const file of files) {
-    const bytes = file && await store.get(file.key);
-    if (!bytes || !bytes.byteLength || file.size !== bytes.byteLength || bytes.byteLength > maxPart) {
-      throw new StageError(409, 'A video part is missing or damaged. Upload again.');
+  // Check in bounded batches so large uploads don't require 34 serial round trips.
+  for (let start=0;start<files.length;start+=4) {
+    const batch=files.slice(start,start+4);
+    const chunks=await Promise.all(batch.map(file=>file && store.get(file.key)));
+    for (const [index,bytes] of chunks.entries()) {
+      const file=batch[index];
+      if (!bytes || !bytes.byteLength || file.size !== bytes.byteLength || bytes.byteLength > maxPart) {
+        throw new StageError(409, 'A video part is missing or damaged. Upload again.');
+      }
+      if (size < header.length) {
+        const view = ArrayBuffer.isView(bytes) ? bytes : new Uint8Array(bytes);
+        header.set(view.subarray(0, header.length - size), size);
+      }
+      size += bytes.byteLength;
+      if (size > maxVideo) throw new StageError(413, videoLimitMessage);
     }
-    if (size < header.length) {
-      const view = ArrayBuffer.isView(bytes) ? bytes : new Uint8Array(bytes);
-      header.set(view.subarray(0, header.length - size), size);
-    }
-    size += bytes.byteLength;
-    if (size > maxVideo) throw new StageError(413, videoLimitMessage);
   }
   const prefix = header.subarray(0, size);
   const mp4 = prefix.length >= 16 && prefix.toString('latin1', 4, 8) === 'ftyp'
@@ -214,7 +219,7 @@ export async function handleStage(request, store, key) {
   try {
     if (request.method === 'POST') {
       requireAdmin(request, key);
-      const command = await readCommand(request, readPart(new URL(request.url).searchParams));
+      const command = await readCommand(request, readPart(new URL(request.url).searchParams), store.partPrefix);
       if(command.action==='resetVehicles'){
         if(command.confirm!=='vehicles-only'||!store.resetVehicles)throw new StageError(400,'Confirm the vehicle reset.');
         return json({ok:true,fleetAt:await store.resetVehicles()});

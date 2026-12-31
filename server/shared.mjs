@@ -1,3 +1,4 @@
+import {configured,databaseRecord,stageMedia} from './supabase.mjs';
 import {createQuiz} from './quiz.mjs';
 import {randomUUID} from 'node:crypto';
 import {localPlayers,handlePlayers,resetVehicles} from './players.mjs';
@@ -33,6 +34,7 @@ function record(key,seconds){
 // Use a persistent compare-and-set record, not the expiring room cache.
 const permanentSwap="local old=redis.call('get',KEYS[1]); if (not old and ARGV[1]=='') or (old and cjson.decode(old).etag==ARGV[1]) then redis.call('set',KEYS[1],ARGV[2]);return 1 end;return 0";
 function permanent(key){
+ if(configured)return databaseRecord(key,enabled?async()=>JSON.parse(await command('GET',key)||'null'):null);
  return {
    async load(){return JSON.parse(await command('GET',key)||'null')},
    async commit(data,etag){
@@ -53,7 +55,7 @@ export function reconcile(original,pending){
  return [...rows.values()].map(([id,name,won,lost])=>[id,name,[...won],[...lost]]);
 }
 export async function grade(input,room){
- if(!enabled)return blobGrade(input,room);
+ if(!enabled&&!configured)return blobGrade(input,room);
  const scope=room.startsWith('solo-')?'solo':room||'public';
  const store=permanent('campus:wallet:v1:'+scope);
  try{
@@ -80,7 +82,7 @@ export async function grade(input,room){
  return {error:'Wallet busy. Try again.'};
 }
 const manifest=permanent('campus:stage:v1');
-export const liveStage=enabled?{
+const previousStage=enabled?{
  ...stageStore,
  async load(){
    const current=await manifest.load();
@@ -101,12 +103,24 @@ export const liveStage=enabled?{
  },
  async remove(key){await command('DEL','media:'+key)},
  async commit(next,etag){
-   if(next.screen?.kind==='upload' && !next.draft && next.keys?.length){
+   if(!configured && next.screen?.kind==='upload' && !next.draft && next.keys?.length){
      for(const key of next.keys)await command('PERSIST','media:'+key);
    }
    return manifest.commit(next,etag);
  }
 }:stageStore;
+export const liveStage=configured?{
+ ...previousStage,...stageMedia(previousStage),
+ load:async()=>{
+   const current=await manifest.load();
+   if(current)return current;
+   const old=await stageStore.load();
+   if(!old)return null;
+   await manifest.commit(old.data);
+   return manifest.load();
+ },
+ commit:manifest.commit
+}:previousStage;
 export const sharedChat=code=>record('chat:'+code,900);
 export async function sharedPlayers(request,code,path){
  const store=record('game:'+code,1800);
