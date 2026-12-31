@@ -500,7 +500,7 @@ export async function createWorld(canvas,progress,notify){
   }
   const entrance=cameras.get(6);
   entrance.getWorldPosition(eye.position);entrance.getWorldQuaternion(eye.quaternion);
-  const custom={48:{x:-95,z:89,floor:.04,yaw:Math.PI,pitch:-.11},...destinations,...roomDestinations,3:{x:4.37,z:-36.7,yaw:.015,pitch:.174},
+  const custom={48:{x:115,z:89,floor:.04,yaw:Math.PI,pitch:-.11},...destinations,...roomDestinations,3:{x:4.37,z:-36.7,yaw:.015,pitch:.174},
     7:{x:-3.55,z:-51,yaw:Math.PI/2,pitch:.096},
     19:{x:-18.84,z:-51,yaw:-Math.PI/2,pitch:-.084,floor:1.12},
     22:{x:24.42,z:-81.77,yaw:-.156,pitch:-.123,floor:.90}};

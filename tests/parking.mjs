@@ -12,7 +12,7 @@ for(const v of fleet){
  for(let z=v.z;v.heavy?z>=93:z<=93;z+=v.heavy?-.25:.25)
    assert(canDrive(v.x,z,v.width,v.length),v.id+' exit');
 }
-for(let z=93;z>=55;z-=.25)assert(canDrive(-95,z,2.79,8.325));
+for(let z=93;z>=55;z-=.25)assert(canDrive(115,z,2.79,8.325));
 for(const occupied of [false,true]){
  const engine=localPlayers('site','',{distributed:true,grade:async()=>({})});
  const saved=engine.snapshot();saved.fleetAt=Date.now();
@@ -28,7 +28,7 @@ console.log(fleet.length,'bays, exits, bus aisle, free and occupied returns pass
 
 const upgraded=localPlayers('site','',{distributed:true,grade:async()=>({})});
 const [a,b]=fleet;
-upgraded.restore({parkingVersion:3,vehicles:[{...a,x:a.x+49,z:a.z-67},{...b,x:3,z:6}]});
+upgraded.restore({parkingVersion:3,vehicles:[{...a,x:a.x-161,z:a.z-67},{...b,x:3,z:6}]});
 const now=upgraded.view().vehicles;
 assert.equal(now.find(v=>v.id===a.id).x,a.x);
 assert.equal(now.find(v=>v.id===b.id).x,3);

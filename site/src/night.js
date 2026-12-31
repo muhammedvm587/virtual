@@ -61,10 +61,10 @@ export function festival(scene,extras,teaBulbs){
     [13.75,3.88,-11.76,0xffe1b4,36,13],[18.5,3.58,-6.06,0xffddaa,32,13],
     [21.92,3.82,-11.9,0xffe4b7,41,14],[25.41,3.72,-5.51,0xffdeaa,30,13],
     [29.68,4.14,-11.44,0xffdeb4,34,13],[7.7,3.21,-10.6,0xffddad,28,11],
-    [33.4,5.7,15.35,0xffecbe,128,21],[33.4,4.12,26.3,0xffdf9c,106,22],
-    [-9.76,2.78,14.47,0xffd79a,34,15],[18.73,2.78,14.47,0xffdda5,34,15],
-    [4.5,3.12,14.4,0xffdc99,48,13],[4.55,5,23,0x9bd7ff,97,28],
-    [18.38,2.22,32.85,0xffd193,39,16],[-9.35,2.22,32.85,0xffd193,39,16],
+    [53.4,5.7,15.35,0xffecbe,128,21],[53.4,4.12,26.3,0xffdf9c,106,22],
+    [10.24,2.78,14.47,0xffd79a,34,15],[38.73,2.78,14.47,0xffdda5,34,15],
+    [24.5,3.12,14.4,0xffdc99,48,13],[24.55,5,23,0x9bd7ff,97,28],
+    [38.38,2.22,32.85,0xffd193,39,16],[10.65,2.22,32.85,0xffd193,39,16],
     [-12,3.59,-79,0xfff2db,42,10],[-12,6.88,-79,0xfff2db,42,10],
     [14,3.08,-79,0xfff2db,13,10,1.25],[22.8,3.07,-79,0xfff2db,12,10,1.25],
     [18.32,3.04,-77.57,0xfff4de,6,8,1.25],
@@ -82,7 +82,7 @@ export function festival(scene,extras,teaBulbs){
   function update(x,z){
     if(!night.visible || Math.hypot(x-prevX,z-prevZ)<2)return;
     prevX=x;prevZ=z;
-    const atPond=x>-15 && x<20.6 && z>=9.4 && z<37;
+    const atPond=x>5 && x<40.6 && z>=9.4 && z<37;
     const score=s=>Math.hypot(x-s[0],z-s[2])-.30*s[5]-(atPond && s[2]===32.85?7:0);
     const near=sources.slice().sort((a,b)=>score(a)-score(b));
     pool.forEach((lamp,i)=>{

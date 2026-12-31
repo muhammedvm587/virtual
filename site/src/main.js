@@ -656,16 +656,14 @@ if(location.protocol!=='file:'){
   get('welcome').hidden=false;
   get('enter').disabled=true;
   progress(1,'Preparing campus');
-  const image=new Image();
-  image.src='assets/overview.webp';
-  const overview=image.decode().then(()=>image,()=>null);
+
   createWorld(canvas,progress,notify).then(async result=>{
     world=result;player=world.player;
     if(prefs.light)world.setLighting(prefs.light);
     races=raceClub(world,{pause,resume,style:()=>style,refresh(){changing=true},
       park:()=>!boarding && (!world.rides.active || leaveRide()),
       arrival(){anchor=null;arrive(locate(player.x,player.floor,player.z),true)}});
-    paintMap=createMinimap(get('minimap'),(await overview)||world.topView());
+    paintMap=createMinimap(get('minimap'),world.topView());
     if(outfits.open)showOutfit(style);
     get('enter').disabled=false;
     get('enter').textContent='Enter campus →';

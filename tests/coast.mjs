@@ -12,8 +12,13 @@ for(const line of roads)for(let i=1;i<line.length;i++){
   assert(canDrive(a,b,4.6,4.6),'drive '+[a,b]);
  }
 }
-assert(!localDrive(-60,67,1,1));
-assert(!coastWalk(-60,67));
+assert(!localDrive(11,36,1,1));
+assert(!coastWalk(11,36));
 assert(!terrain.inPond(0,190));
 assert(!canDrive(0,210));
+assert(!canDrive(24,22));
+assert(!canDrive(53,22));
+assert(terrain.inPond(24,22));
+assert(!terrain.inPond(0,22));
+for(let x=76;x<=115;x++)assert(canDrive(x,94,4.6,2.2));
 console.log('Local stops, walking, vehicle clearances and building collisions passed');

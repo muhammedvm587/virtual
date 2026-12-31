@@ -6,6 +6,9 @@ export const courses=[
   {name:'Buoy sprint',limit:45,points:[[4.5,26.4],[-4,29],[-4,21.5],[.4,24.8],finish]},
   {name:'Pond circuit',limit:75,points:[[10,24],[15.4,18.4],[15.4,29.8],[5.5,30.6],[-6,29.9],[-6.2,18.7],[.2,20.8],finish]}
 ];
+for(const course of courses)for(const point of course.points){
+  if(point!==finish)point[0]+=pondEntry.x-4.5;
+}
 const byId=id=>document.getElementById(id);
 export function swimmingCourse(scene,player,notify){
   const group=new T.Group();group.name='Swim challenge';group.visible=false;scene.add(group);

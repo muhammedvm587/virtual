@@ -250,7 +250,7 @@ export function localPlayers(site,room="",cloud=null) {
   // Upgrade only unused original bays. Never move a driver or a custom parked vehicle.
   function restored(v,version){
     const home=fleetState.get(v.id);
-    if(version===3&&home&&!v.owner&&v.x===home.x+49&&v.z===home.z-67&&v.yaw===home.yaw)
+    if(home&&!v.owner&&v.yaw===home.yaw&&((version===3&&v.x===home.x-161&&v.z===home.z-67)||(version===4&&Math.abs(v.x-home.x+210)<.001&&v.z===home.z)))
       return {...v,x:home.x,z:home.z};
     return v;
   }
@@ -260,9 +260,9 @@ export function localPlayers(site,room="",cloud=null) {
     if(data.parkingVersion>=2)for(const v of data.vehicles||[])if(fleetState.has(v.id))Object.assign(fleetState.get(v.id),restored(v,data.parkingVersion));
     races.restore(data.winners);
   };
-  update.saved=()=>({parkingVersion:4,fleetAt,vehicles:[...fleetState.values()].map(({id,x,z,yaw})=>({id,x,z,yaw})),winners:races.saved()});
+  update.saved=()=>({parkingVersion:5,fleetAt,vehicles:[...fleetState.values()].map(({id,x,z,yaw})=>({id,x,z,yaw})),winners:races.saved()});
   update.view=()=>({players:Array.from(sessions.values(),s=>races.view(s.player)),vehicles:[...fleetState.values()]});
-  update.snapshot=()=>({parkingVersion:4,fleetAt,sessions:[...sessions],fleet:[...fleetState],race:races.snapshot()});
+  update.snapshot=()=>({parkingVersion:5,fleetAt,sessions:[...sessions],fleet:[...fleetState],race:races.snapshot()});
   update.resume=data=>{
     fleetAt=data.fleetAt||0;
     for(const [id,v] of data.fleet)if(fleetState.has(id)&&(data.parkingVersion>=2||v.owner))fleetState.set(id,restored(v,data.parkingVersion));

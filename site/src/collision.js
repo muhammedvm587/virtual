@@ -1,5 +1,5 @@
 import {pondBounds,pondGarden,pondEntry,stairEnd,stepSurface} from './pond-layout.js';
-import {onPier,seaWater,coastWalk,coastRoad} from './coast-plan.js';
+import {inBuilding,onPier,seaWater,coastWalk,coastRoad} from './coast-plan.js';
 import {footLink,onRoad,roadHeight,parking,inParking,gardenAt,serviceBays} from './roads.js';
 
 // The GLB is batched by material. Keep the architecture in Blender metres,
@@ -111,7 +111,7 @@ export class CampusCollision {
 
     // Masjid faces the public road. Its original +X axis is now Three +Z.
     // Rails, landscaping and tea court furniture are passed in via extras.
-    const mx=33.4;
+    const mx=53.4;
     this.masjidX=mx;
     slab(mx-10,mx+10,-20,-9.5,.05);
     slab(mx-8,mx+8,-33.6,-20,.40);
@@ -343,6 +343,7 @@ export class CampusCollision {
     const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))/.085));
     const tryStep = (tx, tz) => {
       const n = -tz;
+      if(tz>=34&&inBuilding(tx,tz))return false;
       if (!footLink(tx,tz)&&!onRoad(tx,tz)&&!inParking(tx,tz)&&!gardenAt(tx,tz)&&!coastWalk(tx,tz)) {
         if (tx < -45.6 || tx > 50.6 || n > 100.6) return false;
         if (n < -9.4) {

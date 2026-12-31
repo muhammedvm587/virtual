@@ -13,7 +13,7 @@ await p.route('**/*',async r=>{if(new URL(r.request().url()).pathname==='/api/pl
 
 }
 let f='site'+new URL(r.request().url()).pathname;if(f.endsWith('/'))f+='index.html';
-if(f.endsWith('/main.js'))return r.fulfill({contentType:'application/javascript',body:fs.readFileSync(f,'utf8')+'\nwindow.inspectFlight=()=>[drone?.x,drone?.y,drone?.z,player.x,player.z,drone?.yaw];window.skipFlight=()=>{for(let i=0;i<300;i++)flyStep(.1,i)};'});
+if(f.endsWith('/main.js'))return r.fulfill({contentType:'application/javascript',body:fs.readFileSync(f,'utf8')+'\nwindow.aerialCheck=()=>Object.assign(drone,{x:48,y:193,z:101,yaw:0,pitch:-1.34,vx:0,vy:0,vz:0});window.inspectFlight=()=>[drone?.x,drone?.y,drone?.z,player.x,player.z,drone?.yaw];window.skipFlight=()=>{for(let i=0;i<300;i++)flyStep(.1,i)};'});
 if(fs.existsSync(f)&&fs.statSync(f).isFile())return r.fulfill({path:f});return r.fulfill({status:404})});
 
 p.on('console',m=>{if(m.type()==='error'&&!m.text().includes('404'))console.log(m.text().slice(0,120))});
@@ -63,10 +63,12 @@ if(mobile){
   await p.screenshot({path:require('path').join(require('os').tmpdir(),'falah-'+id+'.jpg')});
  }
  await p.waitForTimeout(650);
- assert.deepEqual((await state()).slice(3,5),[-83,123]);
+ assert.deepEqual((await state()).slice(3,5),[120,119]);
  await p.locator('#map').evaluate(b=>b.click());await p.tap('#fly');
  await p.waitForTimeout(750);
- await p.screenshot({path:require('path').join(require('os').tmpdir(),'local-ground.jpg')});
+ await p.evaluate(()=>window.aerialCheck());
+ await p.waitForTimeout(900);
+ await p.screenshot({path:require('path').join(require('os').tmpdir(),'falah-layout.jpg')});
 }
 console.log(mobile?'touch':'desktop','passed',before,far,end);
 

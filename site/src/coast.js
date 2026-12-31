@@ -14,7 +14,7 @@ export function buildNeighbourhood(scene){
   const vertices=poly.map(([x,z])=>[x,y,z]);
   for(const [a,b,c] of T.ShapeUtils.triangulateShape(pts,[]))triangle(vertices[a],vertices[c],vertices[b],tint);
  }
- face([[-750,-750],[750,-750],[750,750],[-750,750]],-.12,0x7c995c);
+
  face(ground,.009,0xb79769);
  // Subtle contact shading along the base of each wall.
 
@@ -77,9 +77,9 @@ export function buildNeighbourhood(scene){
   if(cp)panel(0,2.13,1.29,6.4,.23,0xc33830);
   sign(group,0,3.14,.12,0,5.9,.79,name);
  }
- storefront('CP Store',50.02,15.5,Math.PI/2,true);
- storefront('Life Line Mart',9.94,113.5,-Math.PI/2+.153,false);
- sign(scene,-83,10.1,133.75,Math.PI+.136,16,1.85,'Seethi Sahib School');
+ storefront('CP Store',11.5,38.03,0,true);
+ storefront('Life Line Mart',68.55,83,Math.PI/2-.1,false);
+ sign(scene,120,9.1,126.85,Math.PI+.124,16,1.85,'Seethi Sahib School');
  const g=new T.BufferGeometry();
  g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
  g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();

@@ -92,11 +92,13 @@ export function canDrive(x,z,w=0,d=0){
   const a=w/2+.05,b=d/2+.05;
   const left=x-a,right=x+a,far=z-b,near=z+b;
   // Use one continuous footprint across the lot, both road edges and the neighbourhood.
-  if((far>=2.6 && near>=9.25)||x< -72||x>72){
+  if((far>=2.6 && near>=9.25)||x>=66){
     if(!localDrive(x,z,a,b))return false;
-    if(Math.abs(Math.abs(x+82)-2.35)<a+.07&&Math.abs(z-113.7)<b+.07)return false;
-    if(far<49){
-      if(serviceBays.some(([,u,v,width,depth])=>Math.abs(x-u)<a+width/2&&Math.abs(z-v)<b+depth/2))return false;
+    if(x>=66&&far<38&&(left<66.55||right>77||far< -32))return false;
+    if(near>49&&left< -5)return false;
+    if(Math.abs(Math.abs(x-128)-2.35)<a+.07&&Math.abs(z-113.7)<b+.07)return false;
+    if(far<49&&x<66){
+
 
       for(const px of [left,x,right])for(const pz of [far,z,Math.min(near,48.99)]){
         if(pz>=49 || (px>=-70&&px<=-19) || onRoad(px,pz))continue;

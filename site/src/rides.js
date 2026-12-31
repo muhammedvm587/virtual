@@ -143,7 +143,7 @@ function buildLoop(scene,frontOnly=false) {
       strip(a,b,p=>-p.width-1.22,p=>-p.width,roadHeight-.004,0xbd9b71);
       strip(a,b,p=>p.width,p=>p.width+1.22,roadHeight-.004,0xbd9b71);
     }
-    const crossing=a.z<10 && (Math.abs(a.x)<3.2 || Math.abs(a.x-33.4)<3.2);
+    const crossing=a.z<10 && (Math.abs(a.x)<3.2 || Math.abs(a.x-53.4)<3.2);
     if(!crossing){
       strip(a,b,p=>-p.width+.16,p=>-p.width+.27,roadHeight+.007,0xffefd4);
       strip(a,b,p=>p.width-.27,p=>p.width-.16,roadHeight+.007,0xffefd4);
@@ -151,7 +151,7 @@ function buildLoop(scene,frontOnly=false) {
     }
   }
   // White bands across the lane at the gate and masjid.
-  for(const x of [0,33.4])for(let j=0;j<10;j++)
+  for(const x of [0,53.4])for(let j=0;j<10;j++)
     strip(roadPoint(x+67.6),roadPoint(x+70.4),-2.94+j*.61,-2.58+j*.61,roadHeight+.01,0xdddaca);
   const surface=new T.BufferGeometry();
   surface.setAttribute('position',new T.Float32BufferAttribute(positions,3));
@@ -376,9 +376,9 @@ function addParking(scene){
     ctx.fillText((v.heavy?'B':'A')+(v.heavy?i-7:i+1),v.x,v.heavy?100.35:87.65);
   });
   ctx.fillStyle='#f7c460';
-  for(let x=-120;x<-69;x+=4)ctx.fillRect(x,93.8,2,.14);
-  for(const x of [-97,-93]){
-    ctx.save();ctx.translate(x,83);if(x===-93)ctx.rotate(Math.PI);
+  for(let x=90;x<141;x+=4)ctx.fillRect(x,93.8,2,.14);
+  for(const x of [113,117]){
+    ctx.save();ctx.translate(x,83);if(x===117)ctx.rotate(Math.PI);
     ctx.fillRect(-.15,-1,.30,4);ctx.beginPath();ctx.moveTo(-1,-1);ctx.lineTo(0,-3);
     ctx.lineTo(1,-1);ctx.fill();ctx.restore();
   }
@@ -386,15 +386,13 @@ function addParking(scene){
   const pad=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshLambertMaterial({map:mat}));
   pad.rotation.x=-Math.PI/2;pad.position.set((left+right)/2,roadHeight+.001,(front+back)/2);
   pad.receiveShadow=true;pad.name='School ground parking';scene.add(pad);
-  const walk=new T.Mesh(new T.BoxGeometry(4,.035,39.75),new T.MeshLambertMaterial({color:0xb6a48d}));
-  walk.position.set(-17,.019,29.125);scene.add(walk);
   const panel=document.createElement('canvas');panel.width=768;panel.height=192;
   const p=panel.getContext('2d');p.fillStyle='#0b3c45';p.fillRect(0,0,768,192);
   p.fillStyle='#ffd586';p.font='bold 132px Arial';p.fillText('P',28,143);
   p.fillStyle='white';p.font='bold 66px Arial';p.fillText('PARKING',154,88);
   p.font='33px Arial';p.fillText('A   Cars & bikes       B   Buses & trucks',155,148);
   const tex=new T.CanvasTexture(panel);tex.colorSpace=T.SRGBColorSpace;
-  for(const [x,z,angle] of [[-82,113.7,Math.PI]]){
+  for(const [x,z,angle] of [[128,113.7,Math.PI]]){
     const sign=new T.Mesh(new T.PlaneGeometry(5.6,1.4),new T.MeshBasicMaterial({map:tex,side:T.DoubleSide}));
     sign.rotation.y=angle;sign.position.set(x,2.4,z);scene.add(sign);
     for(const dx of [-2.35,2.35]){
@@ -424,9 +422,9 @@ export function addRides(scene,campus,extras) {
   for(const o of duplicates)o.removeFromParent();
   for(const [name,x,z] of serviceBays){
     const model=campus.getObjectByName(name);
-    if(model){model.position.set(x,roadHeight,z);model.updateMatrix()}
+    if(model)model.removeFromParent();
   }
-  for(const x of [-84.35,-79.65])extras.push({x,z:113.7,w:.1,d:.1,minY:0,maxY:2.1});
+  for(const x of [125.65,130.35])extras.push({x,z:113.7,w:.1,d:.1,minY:0,maxY:2.1});
   const frontage=buildLoop(scene,true),course=buildLoop(scene);
   course.visible=false;
   const apron=new T.Mesh(new T.BoxGeometry(14,.04,2.18),new T.MeshLambertMaterial({color:0x42484c}));
@@ -613,7 +611,7 @@ export function addRides(scene,campus,extras) {
     v.speed+=clamp(target-v.speed,-delta,delta);
     // Keep full-lock turns inside the loop's 15 m bends even on boost.
     const gateTurn=!v.race&&Math.abs(v.x)<2&&Math.abs(v.z-4.94)<2.6&&Math.abs(v.speed)<1;
-    const lotTurn=!v.race&&!v.boat&&Math.abs(v.speed)<1&&((v.x>=-122&&v.x<=-68&&v.z>=75&&v.z<117)||v.z>=164);
+    const lotTurn=!v.race&&!v.boat&&Math.abs(v.speed)<1&&((v.x>=88&&v.x<=142&&v.z>=75&&v.z<117)||v.z>=164);
     if(gateTurn && turn && !throttle){
       // Ease a long vehicle into the turning space without crossing a post or a person.
       const x=v.x+clamp(-v.x,-dt*2,dt*2),z=v.z+clamp(4.94-v.z,-dt*2,dt*2);

@@ -10,7 +10,7 @@ export function atCounter({x,z,floor,seated,air}){
   return !seated && !air && floor<.3 && u>=22.05 && u<=33.55 && v>=-16.8 && v<=-14.08;
 }
 const teaView=(x,z,yaw,pitch)=>({x:x+teaOrigin.x,z:z+teaOrigin.z,yaw,pitch,floor:.055});
-export const masjidX=33.4;
+export const masjidX=53.4;
 export const destinations = {
   5: {x:masjidX,z:6.55,yaw:Math.PI,pitch:.275},
   17: teaView(18.31,-20.06,-1.796,.125),
@@ -20,7 +20,7 @@ export const destinations = {
 
 export function districtAt(x,z) {
   if(x>=pondGarden.west && x<pondGarden.east && z>=9.4 && z<37)return 24;
-  if (Math.abs(x-masjidX)<=13 && (z>9.4 || (z>=5.6 && Math.abs(x-masjidX)<4))) return 5;
+  if (Math.abs(x-masjidX)<=13 && z<=37 && (z>9.4 || (z>=5.6 && Math.abs(x-masjidX)<4))) return 5;
   const u=x-teaOrigin.x,v=z-teaOrigin.z;
   if (u>21 && u<34.7 && v>-17 && v<-10.4) return 23;
   if (u>11.7 && u<41.75 && v>=-24.8 && v<=-10.7) return 17;
@@ -105,8 +105,8 @@ export function builder(group,extras,lamps) {
 export function groundWithPond(){
   const {west,east,front,back}=pondBounds;
   const field=new T.Shape();
-  field.moveTo(-230,-230);field.lineTo(-230,230);field.lineTo(230,230);
-  field.lineTo(230,-230);field.closePath();
+  field.moveTo(-1800,-1800);field.lineTo(-1800,1800);field.lineTo(1800,1800);
+  field.lineTo(1800,-1800);field.closePath();
   const hole=new T.Path();
   hole.moveTo(west,-back);hole.lineTo(east,-back);hole.lineTo(east,-front);
   hole.lineTo(west,-front);hole.closePath();field.holes.push(hole);
@@ -244,8 +244,8 @@ function pond(scene,extras,lamps){
     box(x,h+.546,z,.194,.071,.194,0x334541);
   }
   // Edge planting and palms on the two wider banks.
-  const palms=[[-13.85,17.98,6.22,.74],[-13.67,29.38,7.26,.68],
-    [-6.52,36.05,6.17,.82],[17.67,36.08,6.91,-.87]];
+  const palms=[[6.15,17.98,6.22,.74],[6.33,29.38,7.26,.68],
+    [37.67,36.08,6.91,-.87]];
   for(const [x,z,h,lean] of palms){
     box(x,.139,z,1.353,.169,1.353,0x7e6854);
     box(x,.233,z,1.22,.03,1.22,0x66513c);solid(x,z,1.36,1.36,.055,h);
@@ -284,8 +284,8 @@ function pond(scene,extras,lamps){
     fronds(x+lean,h+.18,z,1.5+h*.27,14);
     fronds(x,.47,z,.82,11);
   }
-  for(const [x,y,z] of [[west+.12,-.54,25.77],[west+.12,-.34,18.2],[13,-.43,back-.13],
-      [-4,-.64,back-.13],[east-.12,-.51,19.61],[east-.12,-.57,25.8]]){
+  for(const [x,y,z] of [[west+.12,-.54,25.77],[west+.12,-.34,18.2],[33,-.43,back-.13],
+      [16,-.64,back-.13],[east-.12,-.51,19.61],[east-.12,-.57,25.8]]){
     fronds(x,y,z,.82,9);
     box(x,y-.05,z,.32,.18,.39,0x604437);
   }

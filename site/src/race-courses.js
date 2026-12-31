@@ -16,11 +16,11 @@ export const raceCourses={
   bike:{title:'Bike race',subtitle:'Counterclockwise',capacity:6,maxSpeed:raceSpeeds.bike.boostSpeed,limit:180,points:lap(-1)},
   swim:{title:'Swim race',subtitle:'Pond slalom',capacity:6,maxSpeed:4.1,limit:120,
     points:[[4.5,30.5],[-6.5,27],[-5,18.5],[4.5,24.8],[14,18.5],[15.5,28],[4.5,30.5]]
-      .map(([x,z])=>({x,z,radius:1.6}))}
+      .map(([x,z])=>({x:x+pondEntry.x-4.5,z,radius:1.6}))}
 };
 export function startingPose(kind,slot){
   const side=(slot%2===0?1:-1)*(Math.floor(slot/2)+.5);
-  if(kind==='swim')return {x:4.5+side*1.13,y:pondEntry.swimFloor,z:21.35,
+  if(kind==='swim')return {x:pondEntry.x+side*1.13,y:pondEntry.swimFloor,z:21.35,
     yaw:Math.PI,speed:0,pose:'swim',vehicle:null,slot};
   const start=roadPoint(startDistance);
   return {x:start.x,y:roadHeight,z:start.z+side*(kind==='car'?2.64:1.65),

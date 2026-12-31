@@ -17,7 +17,7 @@ export function createMinimap(canvas,background){
     const key=(me.floor>=3.9?'1':'0')+[me,...others,...fleet].map(p=>[p.x.toFixed(1),p.z.toFixed(1),(p.yaw||0).toFixed(1)]).join();
     if(key===last)return;
     last=key;
-    if(me.z>49||Math.abs(me.x)>78){
+    if(me.z>9||me.x>62){
       ctx.save();ctx.fillStyle='#677e52';ctx.fillRect(0,0,w,h);
       ctx.translate(165,225);ctx.scale(1.7,1.7);ctx.translate(-me.x,-me.z);
       const path=poly=>{ctx.beginPath();for(const [x,z] of poly)ctx.lineTo(x,z)};
@@ -28,7 +28,11 @@ export function createMinimap(canvas,background){
       ctx.fillStyle='#494f53';ctx.fillRect(-69,2,140,8);
       ctx.fillStyle='#e1d9c0';for(const [,poly] of houses){path(poly);ctx.fill()}
       ctx.fillStyle='white';ctx.textAlign='center';ctx.font='bold 10px Arial';
-      ctx.fillText('Seethi Sahib School',-84,145);ctx.fillText('P',-95,94);ctx.fillText('Life Line Mart',21,113);ctx.fillText('CP',47,16);ctx.fillText('↑ Campus',0,0);
+      ctx.fillStyle='#307d9d';ctx.fillRect(10,14,29.1,19.5);
+      ctx.fillStyle='#d8d4bc';ctx.fillRect(41,10,25,27);
+      ctx.font='bold 7px Arial';ctx.fillStyle='#142a33';
+      ctx.fillText('Masjid',53,24);ctx.fillText('Seethi Sahib School',121,134);ctx.fillText('P',115,94);
+      ctx.fillStyle='white';ctx.fillText('Life Line Mart',47,85);ctx.fillText('CP',11,38);ctx.fillText('↑ Campus',0,0);
       for(const p of [...others,...fleet]){ctx.fillStyle=p.id?'#ffd693':'#5aedcb';ctx.fillRect(p.x-2,p.z-2,4,4)}
       ctx.translate(me.x,me.z);ctx.rotate(-me.yaw);
       path([[0,-8],[6,6],[0,3],[-6,6]]);ctx.closePath();ctx.fillStyle='#ffcb6b';ctx.fill();
@@ -38,8 +42,8 @@ export function createMinimap(canvas,background){
     x0=Math.max(0,Math.min(background.width-w,follow*3+117));
     z0=Math.max(0,Math.min(background.height-h,me.z>25?(me.z-25)*3+6:6));
     ctx.drawImage(background,x0,z0,w,h,0,0,w,h);
-    ctx.fillStyle='#993b2e';ctx.fillRect(px(49)-15,pz(15)-12,30,24);
-    ctx.fillStyle='#fff';ctx.font='bold 16px Arial';ctx.textAlign='center';ctx.fillText('CP',px(49),pz(15)+6);
+    ctx.fillStyle='#993b2e';ctx.fillRect(px(11.5)-15,pz(36)-12,30,24);
+    ctx.fillStyle='#fff';ctx.font='bold 16px Arial';ctx.textAlign='center';ctx.fillText('CP',px(11.5),pz(36)+6);
     for(const v of fleet){
       ctx.save();ctx.translate(px(v.x),pz(v.z));ctx.rotate(-v.yaw);
       ctx.fillStyle=v.heavy?'#ffbd59':'#abdfff';ctx.strokeStyle='#092932';ctx.lineWidth=1.4;

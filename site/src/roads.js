@@ -32,13 +32,13 @@ export const fleet=[
     x:-13.1,z:-35.8,yaw:-halfPi,width:2.416,length:7.03,height:2.68,...speeds(28,42)},
 ];
 // Seethi Sahib ground. Leave a central drive for the buses.
-export const parking={left:-122,right:-68,front:76.25,back:116,x:-95,z:89};
+export const parking={left:88,right:142,front:76.25,back:116,x:115,z:89};
 export function inParking(x,z){
   return x>=parking.left&&x<=parking.right+4&&z>=parking.front&&z<=parking.back;
 }
 for(const [i,v] of fleet.entries()){
   v.x=i<8?[-68,-64,-60,-56,-36,-32,-28,-24][i]:[-70,-65.6,-61.2,-56.8,-52.4,-39.6,-35.2,-30.8,-26.4][i-8];
-  v.x-=49;v.z=i<8?83:106;
+  v.x+=161;v.z=i<8?83:106;
   v.yaw=i<8?Math.PI:0;
 }
 import {boats,coastRoad} from './coast-plan.js';
