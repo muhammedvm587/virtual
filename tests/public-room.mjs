@@ -57,27 +57,11 @@ const group=Array.from({length:100},(_,i)=>i);
 try{
  await Promise.all(group.map(i=>send(i)));
  if(!real){
-   const pilot={pose:'ride',vehicle:'liner',x:-78,z:232,y:.04,yaw:Math.PI,speed:0};
-   await send(0,pilot);
-   const guests=group.slice(1);
-   await Promise.all(guests.map(i=>{
-     const dx=(i%5-2)*.8,dz=Math.floor(i/5)*2-24;
-     return send(i,{pose:'walk',deck:[dx,dz,0],x:-78+dx,z:232+dz,y:6.02});
-   }));
-   const cruise=await send(0,{...pilot,z:350,speed:10});
-   assert.equal(cruise.moves.filter(row=>row[8]?.length===3).length,99);
-   assert.equal(cruise.vehicles.find(v=>v.id==='liner').z,350);
-   const joined=await send(1,{pose:'walk',deck:[1,5,0],x:-77,z:355,y:6.02});
-   assert.equal(joined.moves.filter(row=>row[6]==='liner').length,1);
-   const a=await send(2,{pose:'walk',x:69,y:6.02,z:210,deck:[0,-22,0,'cargo1']});
-   const b=await send(3,{pose:'walk',x:124,y:6.02,z:210,deck:[0,-22,0,'cargo2']});
-   for(const [id,ship] of [[a.id,'cargo1'],[b.id,'cargo2']]){
-     const index=known[3].roster.findIndex(([key])=>key===id);
-     assert.equal(b.moves[index][8][3],ship);
-   }
-   console.log('Separate ship identifiers preserved for identical cabin positions');
+   known[0].traffic='';
+   const nearby=await send(0,{pose:'walk',x:-86,z:100,y:0});
+   assert(!nearby.vehicles.some(v=>/^(liner|cargo|launch)/.test(v.id)));
+   await send(0,{pose:'ride',vehicle:'liner',x:0,z:6},400);
    await send(0);
-   console.log('One pilot and 99 deck passengers synchronized in public packets');
  }
  const full=await send(100,{},503);
  assert.match(full.error,/full/);

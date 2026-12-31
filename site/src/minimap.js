@@ -1,5 +1,5 @@
 // Corner map: a top view of the loaded campus, with live position markers.
-import {ships,seaBounds,boulevard} from './coast-plan.js';
+import {roads,houses,ground} from './coast-plan.js';
 import {spots} from './quiz-spots.js';
 // Three.js X runs right on the map and -Z (into campus) runs up.
 export const mapArea={west:-94,east:94,north:-112,south:63};
@@ -17,59 +17,29 @@ export function createMinimap(canvas,background){
     const key=(me.floor>=3.9?'1':'0')+[me,...others,...fleet].map(p=>[p.x.toFixed(1),p.z.toFixed(1),(p.yaw||0).toFixed(1)]).join();
     if(key===last)return;
     last=key;
-    if(me.z>196){
-      const unit=300/(2*seaBounds.half),sx=x=>165+x*unit,sz=z=>62+(z-179)*unit;
-      ctx.save();ctx.fillStyle='#073748';ctx.fillRect(0,0,w,h);
-      ctx.fillStyle='#11657a';ctx.fillRect(15,62,300,300);
-      ctx.fillStyle='#efd299';ctx.fillRect(15,54,300,8);
-      ctx.font='bold 19px Arial';ctx.textAlign='center';ctx.fillText('↑  SUNSET BEACH',165,36);
-      for(const v of ships)ctx.fillRect(sx(v.dock)-1,62,3,19);
-      for(const p of [...others,...fleet])if(p.z>179){
-        ctx.fillStyle=p.ship?'#fff':'#61e6e0';ctx.fillRect(sx(p.x)-3,sz(p.z)-3,6,6);
+    if(me.z>49||Math.abs(me.x)>78){
+      ctx.save();ctx.fillStyle='#677e52';ctx.fillRect(0,0,w,h);
+      ctx.translate(165,225);ctx.scale(1.7,1.7);ctx.translate(-me.x,-me.z);
+      const path=poly=>{ctx.beginPath();for(const [x,z] of poly)ctx.lineTo(x,z)};
+      path(ground);ctx.fillStyle='#b79769';ctx.fill();
+      for(const line of roads){
+        path(line);ctx.strokeStyle='#494f53';ctx.lineWidth=8;ctx.lineCap='round';ctx.stroke();
       }
-      ctx.fillStyle='#fff';ctx.fillText('OPEN SEA',165,407);
-      ctx.translate(sx(me.x),sz(me.z));ctx.rotate(-me.yaw);ctx.fillStyle='#ffb443';
-      ctx.beginPath();ctx.moveTo(0,-11);ctx.lineTo(8,9);ctx.lineTo(0,5);ctx.lineTo(-8,9);ctx.closePath();ctx.fill();ctx.restore();return;
-    }
-    if(me.z>54){
-      ctx.save();ctx.translate(165,110);
-      ctx.fillStyle='#467c59';ctx.fillRect(-165,-110,330,450);
-      ctx.fillStyle='#e1c683';ctx.fillRect(-165,164,330,15);
-      ctx.fillStyle='#117a94';ctx.fillRect(-165,179,330,161);
-      ctx.strokeStyle='#313c46';ctx.lineJoin='round';ctx.lineWidth=22;
-      ctx.beginPath();ctx.moveTo(-60,54);
-      for(const [x,z] of boulevard)ctx.lineTo(x,z);
-      ctx.closePath();ctx.moveTo(18,54);ctx.lineTo(18,152);ctx.stroke();
-      ctx.strokeStyle='#ffd98f';ctx.lineWidth=2;ctx.stroke();
-      ctx.fillStyle='#ffce7f';ctx.fillRect(-3,178,6,18);
-      for(const v of ships)ctx.fillRect(v.dock-2,178,4,58);
-      ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='bold 18px Arial';
-      ctx.fillText('↑  Campus',0,22);ctx.fillText('Market',-43,132);
-      ctx.fillText('Beach',-63,201);ctx.fillText('Pier',36,202);
-      ctx.fillStyle='#124858';ctx.fillText('P',18,178);ctx.fillText('P',-18,178);
-      for(const v of [...fleet,...others])if(v.z>53){
-        ctx.fillStyle=v.boat?'#fff':'#4cfde2';ctx.fillRect(v.x-3,v.z-3,6,6);
-      }
-      ctx.translate(me.x,me.z);ctx.rotate(-me.yaw);ctx.fillStyle='#ffad46';ctx.strokeStyle='#122838';
-      ctx.beginPath();ctx.moveTo(0,-13);ctx.lineTo(9,10);ctx.lineTo(0,5);ctx.lineTo(-9,10);ctx.closePath();
-      ctx.fill();ctx.stroke();ctx.restore();return;
+      ctx.fillStyle='#494f53';ctx.fillRect(-69,2,140,8);
+      ctx.fillStyle='#e1d9c0';for(const [,poly] of houses){path(poly);ctx.fill()}
+      ctx.fillStyle='white';ctx.textAlign='center';ctx.font='bold 10px Arial';
+      ctx.fillText('Seethi Sahib School',-84,145);ctx.fillText('P',-95,94);ctx.fillText('Life Line Mart',21,113);ctx.fillText('CP',47,16);ctx.fillText('↑ Campus',0,0);
+      for(const p of [...others,...fleet]){ctx.fillStyle=p.id?'#ffd693':'#5aedcb';ctx.fillRect(p.x-2,p.z-2,4,4)}
+      ctx.translate(me.x,me.z);ctx.rotate(-me.yaw);
+      path([[0,-8],[6,6],[0,3],[-6,6]]);ctx.closePath();ctx.fillStyle='#ffcb6b';ctx.fill();
+      ctx.lineWidth=1;ctx.strokeStyle='#142927';ctx.stroke();ctx.restore();return;
     }
     const follow=me.x-Math.max(-40,Math.min(40,me.x));
     x0=Math.max(0,Math.min(background.width-w,follow*3+117));
     z0=Math.max(0,Math.min(background.height-h,me.z>25?(me.z-25)*3+6:6));
     ctx.drawImage(background,x0,z0,w,h,0,0,w,h);
-    ctx.fillStyle='#324454';ctx.fillRect(px(-73),pz(9.25),162,119);
-    ctx.strokeStyle='#eef1e3';ctx.lineWidth=1;
-    for(const x of [-70,-66,-62,-58,-54,-38,-34,-30,-26,-22]){
-      ctx.beginPath();ctx.moveTo(px(x),pz(12));ctx.lineTo(px(x),pz(20));ctx.stroke();
-    }
-    ctx.fillStyle='#036a83';ctx.fillRect(px(-46)-14,pz(26)-14,28,28);
-    ctx.fillStyle='white';ctx.font='bold 22px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.fillText('P',px(-46),pz(26));
-    for(const [x,z,number] of [[-2,43,'49'],[62,26,'50']]){
-      ctx.fillStyle='#126345';ctx.fillRect(px(x)-13,pz(z)-11,26,22);
-      ctx.fillStyle='white';ctx.font='bold 17px Arial';ctx.fillText(number,px(x),pz(z));
-    }
+    ctx.fillStyle='#993b2e';ctx.fillRect(px(49)-15,pz(15)-12,30,24);
+    ctx.fillStyle='#fff';ctx.font='bold 16px Arial';ctx.textAlign='center';ctx.fillText('CP',px(49),pz(15)+6);
     for(const v of fleet){
       ctx.save();ctx.translate(px(v.x),pz(v.z));ctx.rotate(-v.yaw);
       ctx.fillStyle=v.heavy?'#ffbd59':'#abdfff';ctx.strokeStyle='#092932';ctx.lineWidth=1.4;

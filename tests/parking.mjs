@@ -9,10 +9,10 @@ for(const v of fleet){
  assert(canDrive(v.x,v.z,v.width,v.length),v.id);
  assert(validDrive(v,v,fleet,[]),v.id+' bay overlaps');
  assert.equal(t.floor(v.x,v.z),.04);
- for(let z=v.z;v.heavy?z>=26:z<=26;z+=v.heavy?-.25:.25)
+ for(let z=v.z;v.heavy?z>=93:z<=93;z+=v.heavy?-.25:.25)
    assert(canDrive(v.x,z,v.width,v.length),v.id+' exit');
 }
-for(let z=25;z>=6;z-=.25)assert(canDrive(-46,z,2.79,8.325));
+for(let z=93;z>=55;z-=.25)assert(canDrive(-95,z,2.79,8.325));
 for(const occupied of [false,true]){
  const engine=localPlayers('site','',{distributed:true,grade:async()=>({})});
  const saved=engine.snapshot();saved.fleetAt=Date.now();
@@ -25,3 +25,11 @@ for(const occupied of [false,true]){
  assert.equal(engine.view().vehicles.find(v=>v.id==='bus1').x,occupied?0:home.x);
 }
 console.log(fleet.length,'bays, exits, bus aisle, free and occupied returns passed');
+
+const upgraded=localPlayers('site','',{distributed:true,grade:async()=>({})});
+const [a,b]=fleet;
+upgraded.restore({parkingVersion:3,vehicles:[{...a,x:a.x+49,z:a.z-67},{...b,x:3,z:6}]});
+const now=upgraded.view().vehicles;
+assert.equal(now.find(v=>v.id===a.id).x,a.x);
+assert.equal(now.find(v=>v.id===b.id).x,3);
+console.log('Default bays migrated, custom parking retained');

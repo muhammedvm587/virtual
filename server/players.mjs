@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createQuiz } from './quiz.mjs';
-import {deckOpen} from '../site/src/deck.js';
+
 import {boats,seaFit,seaBounds} from '../site/src/coast-plan.js';
 const allowed=(id,x,z)=>boats.some(v=>v.id===id)?seaFit(x,z,0,0):canDrive(x,z);
 import { allRides as fleet } from '../site/src/roads.js';
@@ -12,8 +12,7 @@ import { createRaces, raceVehicle } from './races.mjs';
 const rooms = new Map();
 let manualReset=0;
 export function resetVehicles(at=Date.now()){manualReset=Math.max(manualReset,at);return manualReset}
-const interval=600000;
-export const fleetVersion=now=>manualReset+Math.floor((now-manualReset)/interval)*interval;
+export const fleetVersion=()=>manualReset;
 const lifetime = 8000, maxBytes = 16384;
 const outfits = new Set(['student', 'visitor', 'shaikh', 'usthad','ruby','jade']);
 const poses = new Set(['stand', 'walk', 'jump', 'sit', 'swim', 'ride']);
@@ -72,9 +71,7 @@ async function readUpdate(request) {
     return fail(400, 'Invalid ride.');
   }
   const deck=data.deck;
-  if(deck!=null && (vehicle!==null||!['stand','walk'].includes(pose)||!Array.isArray(deck)||
-     (deck.length!==3&&deck.length!==4)||!deckOpen(deck[0],deck[1],deck[3])||!Number.isFinite(deck[2])||Math.abs(y-6.02)>.01))
-    return fail(400,'Invalid passenger position.');
+  if(deck!=null)return fail(400,'Ship travel is no longer available.');
   const chaya = data.chaya === true && !vehicle && pose !== 'swim';
   return { token, parked, raceAction, wire:data.wire, voice:data.voice,quizAction:data.quizAction, quizKey:data.quizKey, state: { name, outfit, x, y, z, deck, yaw: heading(yaw), speed, pose, vehicle,
     chaya, sipping: chaya && data.sipping === true } };
@@ -92,8 +89,8 @@ export function localPlayers(site,room="",cloud=null) {
     [id, { id, x, z, yaw, speed: 0, owner: null, outfit: null }]));
 
   let fleetAt=0;
-  function resetDue(now){
-    const version=fleetVersion(now);
+  function resetDue(){
+    const version=fleetVersion();
     if(version<=fleetAt)return;
     fleetAt=version;
     for(const {id,x,z,yaw} of fleet){
@@ -152,7 +149,7 @@ export function localPlayers(site,room="",cloud=null) {
   // No await between checking a seat, committing an owner and taking a
   // snapshot. Two simultaneous requests cannot both win the same ride.
   async function update({ token, state, leave, parked, raceAction, quizAction, quizKey, voice, evaluate=grade }) {
-    resetDue(Date.now());
+    resetDue();
     if(sessions.get(token)?.returning)parked=null;
     if (leave) {
       remove(token, parked);
@@ -250,18 +247,25 @@ export function localPlayers(site,room="",cloud=null) {
     return reply({ id, fleetAt, voice:session.voice?{ids:[...sessions.values()].filter(s=>s.voice).map(s=>s.id),messages:session.inbox?.splice(0)||[]}:undefined, players: Array.from(sessions.values(), s => races.view(s.player)),
       vehicles: [...fleetState.values()], correction, quiz, ...event });
   }
+  // Upgrade only unused original bays. Never move a driver or a custom parked vehicle.
+  function restored(v,version){
+    const home=fleetState.get(v.id);
+    if(version===3&&home&&!v.owner&&v.x===home.x+49&&v.z===home.z-67&&v.yaw===home.yaw)
+      return {...v,x:home.x,z:home.z};
+    return v;
+  }
   update.restore=data=>{
     if(!data)return;
     fleetAt=data.fleetAt||0;
-    if(data.parkingVersion>=2)for(const v of data.vehicles||[])if(fleetState.has(v.id))Object.assign(fleetState.get(v.id),v);
+    if(data.parkingVersion>=2)for(const v of data.vehicles||[])if(fleetState.has(v.id))Object.assign(fleetState.get(v.id),restored(v,data.parkingVersion));
     races.restore(data.winners);
   };
-  update.saved=()=>({parkingVersion:3,fleetAt,vehicles:[...fleetState.values()].map(({id,x,z,yaw})=>({id,x,z,yaw})),winners:races.saved()});
+  update.saved=()=>({parkingVersion:4,fleetAt,vehicles:[...fleetState.values()].map(({id,x,z,yaw})=>({id,x,z,yaw})),winners:races.saved()});
   update.view=()=>({players:Array.from(sessions.values(),s=>races.view(s.player)),vehicles:[...fleetState.values()]});
-  update.snapshot=()=>({parkingVersion:3,fleetAt,sessions:[...sessions],fleet:[...fleetState],race:races.snapshot()});
+  update.snapshot=()=>({parkingVersion:4,fleetAt,sessions:[...sessions],fleet:[...fleetState],race:races.snapshot()});
   update.resume=data=>{
     fleetAt=data.fleetAt||0;
-    for(const [id,v] of data.fleet)if(data.parkingVersion>=2||v.owner)fleetState.set(id,v);
+    for(const [id,v] of data.fleet)if(fleetState.has(id)&&(data.parkingVersion>=2||v.owner))fleetState.set(id,restored(v,data.parkingVersion));
     races.resume(data.race);
     for(const [token,s] of data.sessions){
       sessions.set(token,s);

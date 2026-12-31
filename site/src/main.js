@@ -307,7 +307,61 @@ function syncClock(){
 }
 document.addEventListener('visibilitychange',syncClock);
 get('time').hidden=true;
+let drone=null;
+const flightKeys=new Set([...keys,'KeyE','KeyQ','Space','ControlLeft','ControlRight']);
+function homeFlight(){
+  const p=world.overview?{x:0,z:50,eye:25,yaw:0}:player;
+  Object.assign(drone,{x:p.x,y:Math.max(18,p.eye+16),z:p.z,yaw:p.yaw,pitch:-.48,
+    vx:0,vy:0,vz:0,roll:0,next:0});
+}
+function exitFlight(){
+  if(!drone)return;
+  drone=null;world.fly(null);app.classList.remove('flying');
+  player.resetInput();resetThumb();drag=null;changing=true;mapDue=0;
+}
+get('fly').onclick=()=>{
+  if(boarding)return;
+  map.close();
+  drone={keys:new Set(),boost:false};
+  get('fast-flight').setAttribute('aria-pressed','false');
+  homeFlight();world.fly(drone);app.classList.add('flying');resume();
+};
+get('return-flight').onclick=exitFlight;
+get('home-flight').onclick=homeFlight;
+get('fast-flight').onclick=e=>{
+  drone.boost=!drone.boost;e.currentTarget.setAttribute('aria-pressed',String(drone.boost));
+};
+for(const b of document.querySelectorAll('[data-fly]')){
+  b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);drone?.keys.add(b.dataset.fly)};
+  b.onlostpointercapture=b.onpointercancel=b.onpointerup=()=>drone?.keys.delete(b.dataset.fly);
+}
+function look(dx,dy){
+  if(!drone)return player.look(dx,dy);
+  drone.yaw-=dx*.0026;
+  drone.pitch=Math.max(-Math.PI/2,Math.min(Math.PI/2,drone.pitch-dy*.0026));
+}
+function flyStep(dt,now){
+  const d=drone,pressed=(a,b)=>Number(d.keys.has(a)||d.keys.has(b));
+  const side=pressed('KeyD','ArrowRight')-pressed('KeyA','ArrowLeft')+player.stick.x;
+  const forward=pressed('KeyW','ArrowUp')-pressed('KeyS','ArrowDown')-player.stick.z;
+  const lift=pressed('KeyE','Space')-Number(pressed('KeyQ','ControlLeft')||d.keys.has('ControlRight'));
+  const speed=d.boost||pressed('ShiftLeft','ShiftRight')?54:15;
+  const k=speed/Math.max(1,Math.hypot(side,forward)),s=Math.sin(d.yaw),c=Math.cos(d.yaw);
+  const ease=1-Math.exp(-dt*5);
+  d.vx+=((side*c-forward*s)*k-d.vx)*ease;
+  d.vz+=((-side*s-forward*c)*k-d.vz)*ease;
+  d.vy+=(lift*speed*.62-d.vy)*ease;
+  d.roll+=(-.055*side-d.roll)*ease;
+  d.x+=d.vx*dt;d.z+=d.vz*dt;d.y=Math.max(.65,d.y+d.vy*dt);
+  if(d.y===.65&&d.vy<0)d.vy=0;
+  if(now>=d.next){
+    d.next=now+125;
+    const heading=((Math.round(-d.yaw*180/Math.PI)%360)+360)%360;
+    get('telemetry').textContent='DRONE   '+String(heading).padStart(3,'0')+'°   '+Math.round(d.y)+' m   '+Math.round(Math.hypot(d.vx,d.vy,d.vz)*3.6)+' km/h';
+  }
+}
 function destinations(){
+  exitFlight();
   if(races.competing){races.open();return}
   if(active())pause();
   get('quest').textContent=received.size===3?'Mission complete. You found all three places.':
@@ -332,6 +386,11 @@ function advance(){
   const now=performance.now();
   const dt=Math.min(.29,Math.max(0,(now-last)/1000));
   last=now;
+  if(drone){
+    flyStep(Math.min(dt,.1),now);
+    if(player.deck)player.step(dt);
+    return;
+  }
   if(boarding || races.locked)return;
   if(world.rides.active){
     const v=world.rides.active;
@@ -365,6 +424,10 @@ let mapDue=0;
 function tick(){
   if(!active())return;
   advance();
+  if(drone){
+    world.tick(last,true,true);
+    frame=requestAnimationFrame(tick);return;
+  }
   races.paint();
   const spot=station();
   quiz.update(spot);
@@ -402,6 +465,7 @@ function tick(){
 }
 function pause(){
   if(!active())return;
+  exitFlight();
   app.dataset.mode='paused';
   cancelAnimationFrame(frame);
   stopDrive();
@@ -416,7 +480,7 @@ function resume(){
   unlock();
   app.dataset.mode='playing';
   document.activeElement?.blur();
-  if(!touch && !world.overview && canvas.requestPointerLock && !locked()){
+  if(!touch && (drone||!world.overview) && canvas.requestPointerLock && !locked()){
     try{canvas.requestPointerLock()?.catch(()=>{})}catch{}
   }
   changing=true;last=performance.now();
@@ -460,11 +524,19 @@ let hadLock=false;
 document.addEventListener('pointerlockchange',()=>{
   const released=hadLock&&!locked();
   hadLock=locked();
+  if(released&&drone){exitFlight();return}
   if(released && active() && !world.overview && !chat.visible)pause();
   if(locked() && !active())document.exitPointerLock();
 });
 window.addEventListener('keydown',e=>{
   if(!active() || chat.visible || e.ctrlKey || e.metaKey || e.altKey)return;
+  if(drone){
+    if(flightKeys.has(e.code)){e.preventDefault();drone.keys.add(e.code)}
+    else if(e.code==='KeyR')homeFlight();
+    else if(e.code==='KeyM')destinations();
+    else if(e.code==='KeyX'||e.code==='Escape')exitFlight();
+    return;
+  }
   if(keys.has(e.code) || ['Space','Escape','KeyM','KeyE','KeyF','KeyV','KeyN','KeyH','KeyX','KeyR','KeyT','KeyC','KeyB','KeyG','KeyQ','KeyK'].includes(e.code)){
     e.preventDefault();
     if(e.repeat)return;
@@ -474,18 +546,19 @@ window.addEventListener('keydown',e=>{
   }
 });
 window.addEventListener('keyup',e=>{
+  drone?.keys.delete(e.code);
   if(active() && player.keys.has(e.code)){
     advance();player.keys.delete(e.code);
   }
 });
 document.addEventListener('mousemove',e=>{
   if(active() && !chat.visible && locked()){
-    player.look(e.movementX*prefs.look/100,e.movementY*prefs.look/100);changing=true;
+    look(e.movementX*prefs.look/100,e.movementY*prefs.look/100);changing=true;
   }
 });
 canvas.onpointerdown=e=>{
-  if(!active() || chat.visible || locked() || e.button!==0 || drag || world.overview===16)return;
-  if(!world.rides.active && e.pointerType==='touch' && e.clientX<innerWidth*.42 && e.clientY>innerHeight*.38&&!world.overview){
+  if(!active() || chat.visible || locked() || e.button!==0 || drag || (!drone&&world.overview===16))return;
+  if((drone||!world.rides.active) && e.pointerType==='touch' && e.clientX<innerWidth*.42 && e.clientY>innerHeight*.38&&(drone||!world.overview)){
     if(thumb===null)beginThumb(e,true);
     return;
   }
@@ -495,7 +568,7 @@ canvas.onpointerdown=e=>{
 canvas.onpointermove=e=>{
   if(!active() || locked() || e.pointerId!==drag?.id)return;
   const speed=(e.pointerType==='touch'?2.15:1.45)*prefs.look/100;
-  player.look((e.clientX-drag.x)*speed,(e.clientY-drag.y)*speed*(e.pointerType==='touch'?.68:1));
+  look((e.clientX-drag.x)*speed,(e.clientY-drag.y)*speed*(e.pointerType==='touch'?.68:1));
   drag.x=e.clientX;drag.y=e.clientY;changing=true;
 };
 canvas.onlostpointercapture=e=>{if(e.pointerId===drag?.id)drag=null};
@@ -507,7 +580,7 @@ function resetThumb(){
   stick.style.transform='';stick.firstElementChild.style.transform='';
 }
 function beginThumb(e,floating){
-  if(thumb!==null||!active()||chat.visible||world.rides.active)return;
+  if(thumb!==null||!active()||chat.visible||(!drone&&world.rides.active))return;
   e.preventDefault();
   const r=stick.getBoundingClientRect();
   originX=r.left+r.width/2;originY=r.top+r.height/2;radius=r.width*.315;
@@ -528,7 +601,7 @@ stick.onpointermove=e=>{
   const strength=Math.max(0,Math.min(1,(dist/radius-.12)/.88));
   player.stick.x=dist?dx/dist*strength:0;
   player.stick.z=dist?dz/dist*strength:0;
-  if(world.rides.active && Math.abs(player.stick.z)<.24)player.stick.z=0;
+  if(!drone&&world.rides.active && Math.abs(player.stick.z)<.24)player.stick.z=0;
   stick.firstElementChild.style.transform='translate('+dx/len*radius+'px,'+dz/len*radius+'px)';
 };
 stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=e=>{

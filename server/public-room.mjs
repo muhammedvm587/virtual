@@ -28,7 +28,7 @@ export const moveScript=`
 local state=redis.call('hget',KEYS[1],'world')
 if not state then return {0,{}} end
 local world=cjson.decode(string.sub(state,37))
-if world.parkingVersion~=3 or (world.race.race and world.race.race~=cjson.null) or world.fleetAt<tonumber(ARGV[1]) then return {0,redis.call('hgetall',KEYS[1])} end
+if world.parkingVersion~=4 or (world.race.race and world.race.race~=cjson.null) or world.fleetAt<tonumber(ARGV[1]) then return {0,redis.call('hgetall',KEYS[1])} end
 local now=tonumber(ARGV[2])
 local out={}
 for _,move in ipairs(cjson.decode(ARGV[4])) do
@@ -94,7 +94,7 @@ export function publicRoom({command,restore,persist,grade,key='campus:public:100
    if(fast&&!needsSweep&&batch.every(walking)){
      const now=Date.now();
      const incoming=batch.map(({message:{token,state}})=>({token,state}));
-     const [done,raw]=await command('EVAL',moveScript,1,key,fleetVersion(now),now,randomUUID(),JSON.stringify(incoming));
+     const [done,raw]=await command('EVAL',moveScript,1,key,fleetVersion(),now,randomUUID(),JSON.stringify(incoming));
      if(done){
        const {sessions,world}=unpack(raw);
        const ids=new Map(),players=[];
@@ -103,7 +103,7 @@ export function publicRoom({command,restore,persist,grade,key='campus:public:100
          players.push(s.player);ids.set(token,s.id);
        }
        players.sort((a,b)=>a.id.localeCompare(b.id));
-       const vehicles=world.fleet.map(([,v])=>v);
+       const vehicles=world.fleet.map(([,v])=>v).filter(v=>!v.id.match(/^(cargo|launch|liner)/));
        const compact=packet(players,vehicles);
        for(const {message,resolve} of batch){
          const data={now,id:ids.get(message.token),fleetAt:world.fleetAt,winners:world.race.winners.map(([,w])=>w)};

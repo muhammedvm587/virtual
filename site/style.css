@@ -376,3 +376,20 @@ progress::-webkit-progress-bar{background:#fff3}progress::-webkit-progress-value
 #minimap{width:100%;height:auto;border-radius:9px}
 @media(max-width:740px),(max-height:510px){#minimap-open{width:76px;right:10px}}
 #app.air #minimap-open,#in-play:has(#swim-panel:not([hidden])) #minimap-open,#in-play:has(#race-hud:not([hidden])) #minimap-open{display:none}
+
+#fly{display:flex;align-items:center;justify-content:space-between;background:linear-gradient(115deg,#ffd994,#efac5d);color:#142927;width:100%;padding:14px 18px;margin:12px 0;border-radius:14px}
+#fly span{font-size:13px}
+#flight,#lift,#app.flying #in-play>:not(#flight):not(#touch),#app.flying #touch>:not(#stick){display:none!important}
+#app.flying #flight,#app.touch.flying #touch{display:block!important}
+#flight{position:absolute;inset:0;color:white;pointer-events:none}
+#flight button,#telemetry,#flight-help{background:#081f29cf;color:white;border:1px solid #ffffff47;border-radius:14px;padding:11px 15px;font-size:13px}
+#telemetry,#return-flight{position:absolute;top:max(14px,env(safe-area-inset-top))}
+#telemetry{left:max(12px,env(safe-area-inset-left));font:600 13px monospace;white-space:pre}
+#return-flight{right:max(12px,env(safe-area-inset-right));color:#ffda94}
+#reticle{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:18px;height:18px;border-radius:50%;border:1px solid white;box-shadow:0 0 4px #0008}
+#flight-help{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;text-align:center}
+.touch #flight-help{display:none}
+#app.touch.flying #lift{display:grid!important;position:absolute;bottom:max(24px,env(safe-area-inset-bottom));right:max(15px,env(safe-area-inset-right));grid-template-columns:auto auto;gap:9px}
+#lift button{min-height:54px;min-width:68px}
+#flight button:active,#flight button[aria-pressed=true]{background:#ffce83;color:#142927}
+@media(max-width:390px){#telemetry{font-size:11px;padding:12px 6px}}

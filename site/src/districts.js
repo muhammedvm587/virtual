@@ -31,7 +31,7 @@ const teal=0x0a5050, timber=0x7f472e, honey=0xc88c55, ivory=0xfff3cf;
 const brass=0xe0b865, slate=0x344746, glow=0xffe7a6;
 const greenery=[0x3a783f,0x569442,0x84a945,0x255d40];
 
-function sign(parent,x,y,z,yaw,w,h,text,sub='') {
+export function sign(parent,x,y,z,yaw,w,h,text,sub='') {
   const canvas=document.createElement('canvas');
   canvas.width=1024; canvas.height=Math.round(1024*h/w);
   const ctx=canvas.getContext('2d'), height=canvas.height;

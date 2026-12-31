@@ -3,7 +3,7 @@ import { createPerson, posePerson } from './people.js';
 import { movement } from './tour.js';
 import { parking,serviceBays,fleet,lapLength,roadPoint,roadHeight,roadFit,onRoad,raceColors,raceSpeeds,coastDeceleration } from './roads.js';
 import {shipPier,boats,berth,seaFit} from './coast-plan.js';
-import {boatBody} from './coast.js';
+
 import { canDrive } from './drive-zone.js';
 import { extents,blocksPerson } from './drive-rules.js';
 import {transportBody,transportRider} from './transport.js';
@@ -118,9 +118,9 @@ function details(body,bike) {
 
 // Sample the same variable-width path as the colliders. A single strip
 // carries asphalt, paint and shoulder colours, including the curved ends.
-function buildLoop(scene) {
+function buildLoop(scene,frontOnly=false) {
   const group=new T.Group();
-  group.name='Campus drive • garden loop';
+  group.name=frontOnly?'College frontage':'Race course';
   scene.add(group);
   const positions=[],colours=[],faces=[],tint=new T.Color();
   const samples=416;
@@ -136,6 +136,7 @@ function buildLoop(scene) {
   }
   for(let i=0;i<samples;i++){
     const a=roadPoint(i*lapLength/samples),b=roadPoint((i+1)*lapLength/samples);
+    if(frontOnly&&(a.z>6.01||b.z>6.01))continue;
     strip(a,b,p=>-p.width,p=>p.width,roadHeight,0x50575d);
     const frontage=a.z<10 && a.x>-51 && a.x<54;
     if(!frontage){
@@ -226,9 +227,11 @@ function buildLoop(scene) {
     });
     mesh.name=name;group.add(mesh);
   }
+  if(frontOnly)return group;
   instances('Trees and flowering verges',trees,new T.IcosahedronGeometry(1,1),false);
   instances('Lamp posts and delineators',poles,new T.BoxGeometry(),false);
   instances('Lanterns and reflectors',reflectors,new T.BoxGeometry(),true);
+  return group;
 }
 
 // Keep the GLB originals parked on campus. Variant accessories and their
@@ -363,35 +366,35 @@ function addParking(scene){
   canvas.width=w*20;canvas.height=d*20;
   const ctx=canvas.getContext('2d');
   ctx.scale(20,20);ctx.translate(-left,-front);
-  ctx.fillStyle='#3d4851';ctx.fillRect(left,front,w,d);
+  ctx.fillStyle='#ab7653';ctx.fillRect(left,front,w,d);
   ctx.fillStyle='#dbe1db';
   ctx.font='bold 1.1px Arial';ctx.textAlign='center';
   fleet.forEach((v,i)=>{
     const width=v.heavy?4.24:3.8,depth=v.heavy?10:6.5;
     ctx.lineWidth=.09;ctx.strokeStyle='#e5e6d8';
     ctx.strokeRect(v.x-width/2,v.z-depth/2,width,depth);
-    ctx.fillText((v.heavy?'B':'A')+(v.heavy?i-7:i+1),v.x,v.heavy?33.35:20.65);
+    ctx.fillText((v.heavy?'B':'A')+(v.heavy?i-7:i+1),v.x,v.heavy?100.35:87.65);
   });
   ctx.fillStyle='#f7c460';
-  for(let x=-71;x<-20;x+=4)ctx.fillRect(x,26.8,2,.14);
-  for(const x of [-48,-44]){
-    ctx.save();ctx.translate(x,16);if(x===-44)ctx.rotate(Math.PI);
+  for(let x=-120;x<-69;x+=4)ctx.fillRect(x,93.8,2,.14);
+  for(const x of [-97,-93]){
+    ctx.save();ctx.translate(x,83);if(x===-93)ctx.rotate(Math.PI);
     ctx.fillRect(-.15,-1,.30,4);ctx.beginPath();ctx.moveTo(-1,-1);ctx.lineTo(0,-3);
     ctx.lineTo(1,-1);ctx.fill();ctx.restore();
   }
   const mat=new T.CanvasTexture(canvas);mat.colorSpace=T.SRGBColorSpace;mat.anisotropy=4;
   const pad=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshLambertMaterial({map:mat}));
   pad.rotation.x=-Math.PI/2;pad.position.set((left+right)/2,roadHeight+.001,(front+back)/2);
-  pad.receiveShadow=true;pad.name='West parking';scene.add(pad);
+  pad.receiveShadow=true;pad.name='School ground parking';scene.add(pad);
   const walk=new T.Mesh(new T.BoxGeometry(4,.035,39.75),new T.MeshLambertMaterial({color:0xb6a48d}));
   walk.position.set(-17,.019,29.125);scene.add(walk);
   const panel=document.createElement('canvas');panel.width=768;panel.height=192;
   const p=panel.getContext('2d');p.fillStyle='#0b3c45';p.fillRect(0,0,768,192);
   p.fillStyle='#ffd586';p.font='bold 132px Arial';p.fillText('P',28,143);
-  p.fillStyle='white';p.font='bold 66px Arial';p.fillText('WEST PARKING',154,88);
+  p.fillStyle='white';p.font='bold 66px Arial';p.fillText('PARKING',154,88);
   p.font='33px Arial';p.fillText('A   Cars & bikes       B   Buses & trucks',155,148);
   const tex=new T.CanvasTexture(panel);tex.colorSpace=T.SRGBColorSpace;
-  for(const [x,z,angle] of [[-33,46.7,0]]){
+  for(const [x,z,angle] of [[-82,113.7,Math.PI]]){
     const sign=new T.Mesh(new T.PlaneGeometry(5.6,1.4),new T.MeshBasicMaterial({map:tex,side:T.DoubleSide}));
     sign.rotation.y=angle;sign.position.set(x,2.4,z);scene.add(sign);
     for(const dx of [-2.35,2.35]){
@@ -423,8 +426,9 @@ export function addRides(scene,campus,extras) {
     const model=campus.getObjectByName(name);
     if(model){model.position.set(x,roadHeight,z);model.updateMatrix()}
   }
-  for(const x of [-35.35,-30.65])extras.push({x,z:46.7,w:.1,d:.1,minY:0,maxY:2.1});
-  buildLoop(scene);
+  for(const x of [-84.35,-79.65])extras.push({x,z:113.7,w:.1,d:.1,minY:0,maxY:2.1});
+  const frontage=buildLoop(scene,true),course=buildLoop(scene);
+  course.visible=false;
   const apron=new T.Mesh(new T.BoxGeometry(14,.04,2.18),new T.MeshLambertMaterial({color:0x42484c}));
   apron.position.set(0,.02,1.57);scene.add(apron);
   addParking(scene);
@@ -438,7 +442,7 @@ export function addRides(scene,campus,extras) {
   }
   function createRide(spec){
     const large=spec.heavy && transportBody(campus,spec);
-    const bike=spec.type==='Bike',body=spec.boat?boatBody(spec):large?large.body:templates[spec.type].clone();
+    const bike=spec.type==='Bike',body=large?large.body:templates[spec.type].clone();
     body.name='Ride • '+spec.label;
     body.rotation.set(0,0,0);body.scale.setScalar(1);
     body.matrixAutoUpdate=true;
@@ -506,6 +510,7 @@ export function addRides(scene,campus,extras) {
   function startRace(kind,slot,outfit,pose){
     if(active)return null;
     active=makeRacer(kind,slot,outfit,pose);
+    course.visible=true;frontage.visible=false;
     return active;
   }
   function correctRace({x,z,yaw,speed}){
@@ -515,6 +520,7 @@ export function addRides(scene,campus,extras) {
   }
   function stopRace(){
     if(!active?.race)return null;
+    course.visible=false;frontage.visible=true;
     const v=active;
     active=null;release(v);
     return v;
@@ -548,12 +554,9 @@ export function addRides(scene,campus,extras) {
     return closest(x,z);
   }
   function closest(x,z) {
-    const pier=Math.abs(x)<1.65&&Math.abs(z-190)<=2.5;
-    const port=shipPier(x,z);
-    if(port&&Math.abs(z-port.z)<4)return vehicles.find(v=>v.id===port.id&&(v.ship||!v.occupied))||null;
-    let pick=null,best=pier?2.5:1.64;
+    let pick=null,best=1.64;
     for(const v of vehicles) {
-      if((v.ship && z<180) || (v.occupied&&!v.ship) || (pier&&!v.boat))continue;
+      if(v.occupied)continue;
       const dx=x-v.x,dz=z-v.z,c=Math.cos(v.yaw),s=Math.sin(v.yaw);
       const distance=Math.hypot(Math.max(0,Math.abs(dx*c-dz*s)-v.width/2),
         Math.max(0,Math.abs(dx*s+dz*c)-v.length/2));
@@ -610,7 +613,7 @@ export function addRides(scene,campus,extras) {
     v.speed+=clamp(target-v.speed,-delta,delta);
     // Keep full-lock turns inside the loop's 15 m bends even on boost.
     const gateTurn=!v.race&&Math.abs(v.x)<2&&Math.abs(v.z-4.94)<2.6&&Math.abs(v.speed)<1;
-    const lotTurn=!v.race&&!v.boat&&Math.abs(v.speed)<1&&((v.x>=-73&&v.x<=-19&&v.z>=5&&v.z<49)||v.z>=164);
+    const lotTurn=!v.race&&!v.boat&&Math.abs(v.speed)<1&&((v.x>=-122&&v.x<=-68&&v.z>=75&&v.z<117)||v.z>=164);
     if(gateTurn && turn && !throttle){
       // Ease a long vehicle into the turning space without crossing a post or a person.
       const x=v.x+clamp(-v.x,-dt*2,dt*2),z=v.z+clamp(4.94-v.z,-dt*2,dt*2);

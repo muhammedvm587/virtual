@@ -31,17 +31,17 @@ export const fleet=[
   {id:'flatbed',type:'Truck',heavy:true,source:'Flatbed_lorry',label:'Flatbed lorry',
     x:-13.1,z:-35.8,yaw:-halfPi,width:2.416,length:7.03,height:2.68,...speeds(28,42)},
 ];
-// West of the pond, inside the loop. Leave a central drive for the buses.
-export const parking={left:-73,right:-19,front:9.25,back:49,x:-46,z:22};
+// Seethi Sahib ground. Leave a central drive for the buses.
+export const parking={left:-122,right:-68,front:76.25,back:116,x:-95,z:89};
 export function inParking(x,z){
   return x>=parking.left&&x<=parking.right+4&&z>=parking.front&&z<=parking.back;
 }
 for(const [i,v] of fleet.entries()){
   v.x=i<8?[-68,-64,-60,-56,-36,-32,-28,-24][i]:[-70,-65.6,-61.2,-56.8,-52.4,-39.6,-35.2,-30.8,-26.4][i-8];
-  v.z=i<8?16:39;
+  v.x-=49;v.z=i<8?83:106;
   v.yaw=i<8?Math.PI:0;
 }
-import {boats} from './coast-plan.js';
+import {boats,coastRoad} from './coast-plan.js';
 export const allRides=[...fleet,...boats];
 export const roadHeight=.04;
 // The centre line is exactly 15 m from a rectangle. Reduce road width at
@@ -60,7 +60,7 @@ function gap(x,z){
   return Math.hypot(Math.max(0,west-x,x-east),Math.max(0,north-z,z-south));
 }
 export function onRoad(x,z,padding=0){
-  return Math.abs(gap(x,z)-r)+padding<=halfWidth(x,z)+1e-8;
+  return coastRoad(x,z)||(x>=-69&&x<=71&&Math.abs(z-6)+padding<=halfWidth(x,z)+1e-8);
 }
 
 // Position, outward normal, and local half-width at any distance around
@@ -102,13 +102,7 @@ export function roadFit(x,z,w,d){
   return {x,z};
 }
 
-// Two pedestrian stops on the inside of the loop road, outside the gates.
-export const gardens=[
- {id:49,name:'Pond View Garden',x:-2,z:43,left:-19,right:12,near:38,far:49,
-  hint:'Walk east from West parking to the garden seats overlooking the pond.'},
- {id:50,name:'Palm Court',x:62,z:26,left:53,right:71,near:10,far:49,
-  hint:'Follow the road beyond the masjid to the palm-lined rest area.'}
-];
+export const gardens=[];
 export const gardenAt=(x,z)=>gardens.find(g=>x>=g.left&&x<=g.right&&z>=g.near&&z<=g.far);
 
 export const serviceBays=[

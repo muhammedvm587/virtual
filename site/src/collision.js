@@ -306,6 +306,7 @@ export class CampusCollision {
       return pondEntry.swimFloor;
     }
     const n = -z;
+    if(inParking(x,z))return roadHeight;
     if(coastWalk(x,z)){
       if(seaWater(x,z))return -Math.min(1.25,(z-179.5)/3);
       if(onPier(x,z))return z<177.35 ? .09 : z<177.63 ? .19 : z<177.92 ? .29 : .36;

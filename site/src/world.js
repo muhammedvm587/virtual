@@ -1,8 +1,8 @@
 import {makeRain,conditions,listen} from './environment.js';
 import {aboard} from './deck.js';
-import {createCoast} from './coast.js';
+import {buildNeighbourhood} from './coast.js';
 import {coastStops} from './coast-plan.js';
-import {addGardens} from './gardens.js';
+
 import {gardens} from './roads.js';
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/GLTFLoader.js';
@@ -380,9 +380,7 @@ export async function createWorld(canvas,progress,notify){
   addConferenceHall(scene,venue.extras,seats);
   await yieldFrame();
   progress(85,'Building seats');await yieldFrame();
-  const coast=createCoast(scene,venue.extras,seats);
-  coast(0,-100,0);
-  addGardens(scene,venue.extras,seats);
+  buildNeighbourhood(scene);
   const showGuests=addAudience(scene,seats,venue.extras,labels.register,compact);
   const updateCrowd=crowdLevels(scene);
   // Skip small distant interior details without changing collisions or the map.
@@ -439,6 +437,8 @@ export async function createWorld(canvas,progress,notify){
   eye.rotation.order='YXZ';
   const plan=cameras.get(16).clone();
   plan.position.z=-32;
+  const aerial=new THREE.PerspectiveCamera(72,1,.15,1600);
+  let drone=null;
   let camera=eye,overview=0,cover=true,third=false,dirty=true,lastVideo=0;
   const network=multiplayer(scene,rides,player,labels,notify,()=>{dirty=true});
   const serve=tableService(districts.tea,diningSeats,labels,player,notify);
@@ -487,6 +487,7 @@ export async function createWorld(canvas,progress,notify){
     if(renderer.getPixelRatio()!==baseRatio*scale)renderer.setPixelRatio(baseRatio*scale);
     const dimensions=renderer.getSize(new THREE.Vector2());
     if(dimensions.x!==w||dimensions.y!==h)renderer.setSize(w,h,false);
+    aerial.aspect=aspect;aerial.updateProjectionMatrix();
     eye.aspect=aspect;
     eye.fov=cover?Math.min(95,Math.max(53,THREE.MathUtils.radToDeg(2*Math.atan(.85/aspect)))):overview===1?Math.min(91,Math.max(45,55/aspect)):66;
     eye.updateProjectionMatrix();
@@ -499,14 +500,11 @@ export async function createWorld(canvas,progress,notify){
   }
   const entrance=cameras.get(6);
   entrance.getWorldPosition(eye.position);entrance.getWorldQuaternion(eye.quaternion);
-  const custom={48:{x:-46,z:22,floor:.04,yaw:Math.PI,pitch:-.11},...destinations,...roomDestinations,3:{x:4.37,z:-36.7,yaw:.015,pitch:.174},
+  const custom={48:{x:-95,z:89,floor:.04,yaw:Math.PI,pitch:-.11},...destinations,...roomDestinations,3:{x:4.37,z:-36.7,yaw:.015,pitch:.174},
     7:{x:-3.55,z:-51,yaw:Math.PI/2,pitch:.096},
     19:{x:-18.84,z:-51,yaw:-Math.PI/2,pitch:-.084,floor:1.12},
     22:{x:24.42,z:-81.77,yaw:-.156,pitch:-.123,floor:.90}};
-  custom[60]={x:15,z:199,yaw:0,pitch:-.04,floor:-1.25};
-  custom[56]={x:-60,z:69,yaw:Math.PI,pitch:-.12,floor:.04};
-  for(const stop of coastStops)custom[stop.id]={...stop,pitch:-.12,floor:stop.id===53?.36:0};
-  for(const g of gardens)custom[g.id]={x:g.x,z:g.z+2,floor:0,yaw:0,pitch:-.12};
+  for(const stop of coastStops)custom[stop.id]={...stop,pitch:stop.id===49?.16:-.06,floor:.04};
   for(const spot of spots)custom[spot.id]=spot;
   for(const [id,v] of pickups){
     custom[id]=rides.pickup(v.id);
@@ -555,7 +553,11 @@ export async function createWorld(canvas,progress,notify){
     return pending.length<(mobileDetail?1:2);
   }
   function draw(time){
-    if(!cover && camera===eye){
+    if(drone){
+      aerial.position.set(drone.x,drone.y,drone.z);
+      aerial.rotation.set(drone.pitch,drone.yaw,drone.roll,'YXZ');
+      if(actor)actor.visible=false;
+    }else if(!cover && camera===eye){
       const {x,z,yaw,pitch,air,speed,seated,floor}=player;
       const swimming=player.swimming && !overview;
       eye.position.set(x,player.eye+(swimming?.026*Math.sin(time*.0033):0),z);
@@ -583,14 +585,15 @@ export async function createWorld(canvas,progress,notify){
         }
       }
     } else if(actor)actor.visible=false;
-    event.update(cover?0:player.x,cover?10:player.z);
+    event.update(cover?0:(drone??player).x,cover?10:(drone??player).z);
     labels.layer.visible=false;
-    pondView.prepare(camera,time,climate,cover || overview || rides.active || compact||scale<.85);
+    pondView.prepare(camera,time,climate,drone || cover || overview || rides.active || compact||scale<.85);
     network.own(actor);
-    labels.draw(camera,!cover && !overview);
+    labels.draw(camera,!drone && !cover && !overview);
     const density=scene.fog.density;
     if(!overview&&weather!=='clear')scene.fog.density=weather==='mist'?.022:.014;
     if(camera===plan)scene.fog.density=.00125;
+    if(drone)scene.fog.density=weather==='mist'?.005:weather==='clear'?.0018:.003;
     screen.project(camera);
     // Skip distant vehicles before traversing their wheels and trim.
     for(const v of rides.vehicles){
@@ -655,7 +658,7 @@ export async function createWorld(canvas,progress,notify){
     if(current!==weather){weather=current;changed=true}
     if(rainfall(time,player,rides.active,weather,playing&&!overview))changed=true;
     listen(time,player,rides.active,weather,playing&&!overview,rides.vehicles);
-    if(coast(time,player.z,climate.darkness))changed=true;
+
     const status=screen.update(player.x,player.z,playing && !overview);
     if(changed || dirty || (status.render && time-lastVideo>33) || (playing && pondView.ripple(time))){
       if(!gpuReady()){dirty=true;return status}
@@ -729,6 +732,11 @@ export async function createWorld(canvas,progress,notify){
     },
     setLighting(mode){applyClimate(mode);dirty=true},
     toggleTime(){setNight(!dark);draw(performance.now());return dark},
+    fly(state){
+      drone=state;
+      camera=drone?aerial:overview===16?plan:eye;
+      dirty=true;
+    },
     get overview(){return overview},get third(){return third},
     toggleCamera(){third=!third;dirty=true;return third}
   };

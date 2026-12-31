@@ -27,12 +27,12 @@ export const places = [
   ['Chaya Makkani','Follow the lights to the tea and Maggi counter on the right. Press E beside a blue chair to sit.'],
   ['Classroom','The college classrooms overlook the covered corridor. Take the stairs down to the dining hall.'],
   ['On stage','Stand at the lectern and look out over the audience. The steps are at the end of the platform.'],
-  ['Car pickup','Find the car in West parking, row A. Approach it and tap Ride or press R.'],
-  ['Bike pickup','Find the motorcycle in West parking, row A. Approach it and tap Ride or press R.'],
+  ['Car pickup','Find the car in School ground parking, row A. Approach it and tap Ride or press R.'],
+  ['Bike pickup','Find the motorcycle in School ground parking, row A. Approach it and tap Ride or press R.'],
   ['Conference hall','The corner door connects the hall to the library. Press E near an armchair to sit or stand.'],
   ['Chaya counter','Press E or tap Get chaya for a free glass. Sit at a red table, then press Q or tap Drink.'],
   ['Pond','Walk straight through the small gate and down the steps to swim. Follow the steps back up to leave.'],
-  ...fleet.slice(2,6).map(v=>[v.label,'Approach the '+v.label+' and tap Ride or press R. Follow the loop past the pond and back to the gate.']),
+  ...fleet.slice(2,6).map(v=>[v.label,'Approach the '+v.label+' and tap Ride or press R. Use the road in front of the gate or the lane beside School ground parking.']),
   ['Main Office','Look for the carved wooden doors below the OFFICE sign. The library is to your right.'],
   ['Digital Hub','The Aysha Saidarakath Memorial Digital Hub is at the far end of the college gallery.'],
   ['College arches','Enter through the arches left of the glass tower to reach the halls.'],
@@ -40,21 +40,17 @@ export const places = [
   ['OPAC counter','The Conference Hall entrance is inside the library, to the right of the OPAC counter.'],
   ...fleet.slice(6,15).map(v=>[v.label,'Press R or tap Ride. Move before steering, leave space for wide turns and park with R.']),
   ...spots.map(s=>[s.label,'Press K or tap Quiz. Each new correct answer earns 10 game coins.']),
-  ...fleet.slice(15).map(v=>[v.label,'Find this truck in row B of West parking.']),
-  ['West parking','Cars and bikes are in row A. Buses and trucks are in row B. Take the centre lane to the main road.'],
+  ...fleet.slice(15).map(v=>[v.label,'Find this truck in row B of School ground parking.']),
+  ['School ground parking','Cars and bikes are in row A. Buses and trucks are in row B. Follow the centre aisle to the road by Seethi Sahib School.'],
   ...gardens.map(g=>[g.name,g.hint]),
   ...coastStops.map(g=>[g.name,g.hint]),
-  ...boats.slice(0,2).map(v=>[v.label,'Press R or tap Ride to sail. Dock to return to the pier.']),
-  ['Coast loop','Follow the two-lane road to the beach or take the middle shortcut.'],
-  ...ships.map(v=>[(v.cruise?'Cruise ship':'Container ship')+' · '+v.label,
-    v.cruise?'Walk through the lounge to the bow. R pilots a free ship. E returns to the jetty.':'Exit the cabin through the centre door. Follow either side to the bow. R pilots, E returns to shore.']),
-  ['Sea swimming','Swim toward the beach or climb onto any jetty. Use Run to swim faster.']
+
 ];
 export const airborne = new Set([1,4,16]);
 export const goals = [9,11,12];
 export function locate(x,y,z) {
-  const place=coastLocation(x,z);if(place)return place;
   if(inParking(x,z))return 48;
+  const place=coastLocation(x,z);if(place)return place;
   const garden=gardenAt(x,z);if(garden)return garden.id;
   if(z>1 && onRoad(x,z)){
     for(const [place,v] of pickups)if(Math.hypot(x-v.x,z-v.z)<3.45)return place;

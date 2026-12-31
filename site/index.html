@@ -74,6 +74,13 @@
       <span><kbd>Shift</kbd> Run</span><span><kbd>E</kbd> Sit / stand</span>
     </div>
     <div id="in-play">
+      <section id="flight" aria-label="Drone View">
+        <output id="telemetry"></output>
+        <button id="return-flight">Exit drone</button>
+        <div id="reticle"></div>
+        <div id="flight-help">WASD / arrows · Fly &nbsp; Q / E · Down / up &nbsp; Shift · Boost &nbsp; Mouse · Look &nbsp; R · Home &nbsp; X · Exit</div>
+        <div id="lift"><button data-fly="KeyE">↑ Up</button><button data-fly="KeyQ">↓ Down</button><button id="fast-flight" aria-pressed="false">Boost</button><button id="home-flight">Home</button></div>
+      </section>
       <div class="location">
         <div id="location"></div><small id="session-label"></small>
         <button id="mission" title="Open mission and places"></button>
@@ -192,7 +199,7 @@
       <form method="dialog">
         <div class="dialog-head"><h2 id="env-heading">World settings</h2><button class="close" aria-label="Close settings">×</button></div>
         <label>Lighting<select id="env-light"><option value="auto">Kerala time</option><option value="day">Day</option><option value="night">Night</option></select></label>
-        <label>Weather<select id="env-weather"><option value="auto">Auto · simulated</option><option value="clear">Clear</option><option value="mist">Sea mist</option><option value="rain">Rain</option></select></label>
+        <label>Weather<select id="env-weather"><option value="auto">Auto · simulated</option><option value="clear">Clear</option><option value="mist">Mist</option><option value="rain">Rain</option></select></label>
         <label>Game sounds<input type="checkbox" id="env-sound"></label>
         <label>Volume <output id="env-level"></output><input type="range" id="env-volume" min="0" max="100"></label>
         <label>Look sensitivity <output id="env-sensitivity"></output><input type="range" id="env-look" min="40" max="180" step="5"></label>
@@ -220,6 +227,8 @@
         <form method="dialog"><button class="close" aria-label="Close places">×</button></form>
       </div>
       <p id="quest"></p>
+      <button id="fly" type="button"><strong>✧ &nbsp;Drone View</strong><span>Free flight ↗</span></button>
+      <small style="display:block;margin:8px 0">Kundamkuzhi · Approximate surroundings · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:inherit">© OpenStreetMap contributors</a></small>
       <div id="destinations"></div>
       <p>Select a view to travel there. The three aerial views have a button to return to the entrance.</p>
     </dialog>
