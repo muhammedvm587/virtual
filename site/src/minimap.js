@@ -31,6 +31,7 @@ export function createMinimap(canvas,background){
       ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='bold 18px Arial';
       ctx.fillText('↑  Campus',0,22);ctx.fillText('Market',-43,132);
       ctx.fillText('Beach',-63,201);ctx.fillText('Pier',36,202);
+      ctx.fillStyle='#124858';ctx.fillText('P',18,178);ctx.fillText('P',-18,178);
       for(const v of [...fleet,...others])if(v.z>53){
         ctx.fillStyle=v.boat?'#fff':'#4cfde2';ctx.fillRect(v.x-3,v.z-3,6,6);
       }

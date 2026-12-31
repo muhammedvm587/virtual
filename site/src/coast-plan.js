@@ -39,8 +39,8 @@ export function coastRoad(x,z){
 }
 export const coastStops=[
  {id:51,name:'Coast Market',x:-20,z:139.6,yaw:0,hint:'Walk through the striped entrance to explore the fruit market.'},
- {id:52,name:'Sunset Beach',x:10,z:172,yaw:Math.PI,hint:'Follow the sand to the wooden pier. Cars stay on the coast road.'},
- {id:53,name:'Boat pier',x:0,z:184,yaw:Math.PI,hint:'Stand beside a boat and tap Ride or press R. Park returns you to the pier.'}
+ {id:52,name:'Sunset Beach',x:10,z:172,yaw:Math.PI,hint:'Drive onto the sand and park beside the pier. Walk to the boats and tap Ride.'},
+ {id:53,name:'Boat pier',x:0,z:190,yaw:Math.PI,hint:'Stand beside a boat and tap Ride or press R. Dock returns you to the pier.'}
 ];
 export function coastLocation(x,z){
  if(z>179)return 53;
@@ -63,3 +63,13 @@ for(let i=1;i<boulevard.length;i++){
  }
  nextLamp-=d;
 }
+
+// Keep the central approach clear for turning buses and the walking route to the pier.
+export const beachGroves=[];
+for(let i=-12;i<=12;i++){
+ if(Math.abs(i)<5)continue;
+ beachGroves.push({i,x:i*8+Math.sin(i)*2,z:166+Math.sin(i*3)*.55,
+   px:i*7.1,pz:171+Math.cos(i)*1.35});
+}
+export const beachSignPosts=[-33,-28.6];
+export const sandLimit=178.7;

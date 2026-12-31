@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {boulevard,coastLamps} from './coast-plan.js';
+import {boulevard,coastLamps,beachGroves,beachSignPosts} from './coast-plan.js';
 
 function sign(parent,text,x,y,z,w,angle=0,bg='#064551'){
  const c=document.createElement('canvas');c.width=768;c.height=128;
@@ -117,9 +117,7 @@ export function createCoast(scene,extras,seats){
  const boxes=batch(resort),palms=batch(resort),shade=batch(resort);
  boxes.put(0,-.045,169,350,.09,21,0xf1d293);
  boxes.put(0,-.22,116,332,.38,132,0x7a9c58);
- for(let i=-12;i<=12;i++){
-   if(Math.abs(i)<1)continue;
-   const x=i*8+Math.sin(i)*2,z=166+Math.sin(i*3)*.55;
+ for(const {i,x,z,px,pz} of beachGroves){
    boxes.put(x,2.54,z,.32,5.14,.32,0x93613e);
    extras.push({x,z,w:.35,d:.35,minY:0,maxY:5});
    for(let j=0;j<9;j++){
@@ -128,7 +126,7 @@ export function createCoast(scene,extras,seats){
        [0x176249,0x459c50,0x67a456][j%3],a);
    }
    if(i%2===0){
-     const px=i*7.1,pz=171+Math.cos(i)*1.35;
+     extras.push({x:px,z:pz,w:.12,d:.12,minY:0,maxY:2.45});
      boxes.put(px,1.2,pz,.075,2.45,.075,0xb78756);
      shade.put(px,2.45,pz,1.7,.68,1.7,[0x009c9e,0xf07546,0xffb234][Math.abs(i)%3]);
      boxes.put(px,.36,pz+1,2.3,.16,.57,0xfef4cb);
@@ -145,8 +143,18 @@ export function createCoast(scene,extras,seats){
    boxes.put(1.72*side,1.1,178+i*2.7,.21,.16,.21,0xffefd3);
  }
  for(let i=0;i<3;i++)boxes.put(0,.04+i*.1,177.15+i*.29,3.6,.1,.29,0xcb9b73);
- sign(group,'SUNSET BEACH',-4.8,2,175,5.5,Math.PI);
- for(const x of [-7,-2.6])boxes.put(x,.83,175,.12,1.9,.12,0x754929);
+ sign(group,'SUNSET BEACH',-30.8,2,175,5.5,Math.PI);
+ for(const x of beachSignPosts){
+   boxes.put(x,.83,175,.12,1.9,.12,0x754929);
+   extras.push({x,z:175,w:.13,d:.13,minY:0,maxY:2});
+ }
+ // Flush parking stripes on the sand. Leave the central pier steps accessible.
+ for(const side of [-1,1]){
+   for(let i=0;i<5;i++)boxes.put(side*(5+i*4.5),.01,172,.12,.013,9.5,0xfff6dc);
+   boxes.put(side*14,.01,176.75,18,.013,.12,0xfff6dc);
+ }
+ sign(resort,'BOAT RIDES   ↑',0,4.7,177.8,5.8,Math.PI);
+ for(const x of [-1.72,1.72])boxes.put(x,2.2,177.8,.14,4.4,.14,0x62361d);
  for(const x of [-81,81])for(let z=185;z<267;z+=9)boxes.put(x,.22,z,.48,.62,.48,0xff7434);
  for(let i=-8;i<=8;i++)boxes.put(i*10,.22,265,.48,.62,.48,0xff7434);
  boxes.finish();palms.finish(new T.SphereGeometry(1,7,4));shade.finish(new T.ConeGeometry(1,1,10));

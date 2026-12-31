@@ -547,9 +547,10 @@ export function addRides(scene,campus,extras) {
     return closest(x,z);
   }
   function closest(x,z) {
-    let pick=null,best=1.64;
+    const pier=Math.abs(x)<1.65&&Math.abs(z-190)<=2.5;
+    let pick=null,best=pier?2.5:1.64;
     for(const v of vehicles) {
-      if(v.occupied)continue;
+      if(v.occupied || (pier&&!v.boat))continue;
       const dx=x-v.x,dz=z-v.z,c=Math.cos(v.yaw),s=Math.sin(v.yaw);
       const distance=Math.hypot(Math.max(0,Math.abs(dx*c-dz*s)-v.width/2),
         Math.max(0,Math.abs(dx*s+dz*c)-v.length/2));
@@ -606,7 +607,7 @@ export function addRides(scene,campus,extras) {
     v.speed+=clamp(target-v.speed,-delta,delta);
     // Keep full-lock turns inside the loop's 15 m bends even on boost.
     const gateTurn=!v.race&&Math.abs(v.x)<2&&Math.abs(v.z-4.94)<2.6&&Math.abs(v.speed)<1;
-    const lotTurn=!v.race&&v.x>=-73&&v.x<=-19&&v.z>=5&&v.z<49&&Math.abs(v.speed)<1;
+    const lotTurn=!v.race&&!v.boat&&Math.abs(v.speed)<1&&((v.x>=-73&&v.x<=-19&&v.z>=5&&v.z<49)||v.z>=164);
     if(gateTurn && turn && !throttle){
       // Ease a long vehicle into the turning space without crossing a post or a person.
       const x=v.x+clamp(-v.x,-dt*2,dt*2),z=v.z+clamp(4.94-v.z,-dt*2,dt*2);

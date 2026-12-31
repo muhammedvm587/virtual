@@ -66,3 +66,24 @@ assert(canDrive(-20,143,2.09,4.24));
 assert(!canDrive(-20,138,2.09,4.24));
 assert(!canDrive(0,22,2,4));
 assert(!canDrive(33,21,2,4));
+
+import {beachGroves,sandLimit} from '../site/src/coast-plan.js';
+for(const model of fleet){
+ for(const x of [-18,0,18]){
+  let old={...model,x,z:152,yaw:Math.PI};
+  for(let z=152;z<=172;z+=.25){
+   const next={...old,z};
+   assert(validDrive(old,next,allRides,[]),model.id+' sand '+x+' '+z);
+   old=next;
+  }
+  assert(!canDrive(x,sandLimit,model.width,model.length));
+ }
+}
+for(const {x,z} of beachGroves)assert(!canDrive(x,z));
+assert(!canDrive(0,177.5));
+assert(canDrive(8,177.5));
+let walkZ=151;
+for(let i=0;i<390;i++)walkZ=terrain.move(0,walkZ,0,.1,terrain.floor(0,walkZ)).z;
+assert(Math.abs(walkZ-190)<.01,'walk to boats '+walkZ);
+assert(!validDrive(fleet[0],{...fleet[0],z:190},allRides,[]));
+console.log('Beach entry, walking to pier and shoreline protections passed');
