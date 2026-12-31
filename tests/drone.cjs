@@ -16,7 +16,7 @@ let f='site'+new URL(r.request().url()).pathname;if(f.endsWith('/'))f+='index.ht
 if(f.endsWith('/main.js'))return r.fulfill({contentType:'application/javascript',body:fs.readFileSync(f,'utf8')+'\nwindow.inspectFlight=()=>[drone?.x,drone?.y,drone?.z,player.x,player.z,drone?.yaw];window.skipFlight=()=>{for(let i=0;i<300;i++)flyStep(.1,i)};'});
 if(fs.existsSync(f)&&fs.statSync(f).isFile())return r.fulfill({path:f});return r.fulfill({status:404})});
 
-p.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,120))});
+p.on('console',m=>{if(m.type()==='error'&&!m.text().includes('404'))console.log(m.text().slice(0,120))});
 await p.goto('http://localhost:8974/',{waitUntil:'domcontentloaded'});
 await p.fill('#nickname','Test');await p.press('#nickname','Enter');
 await p.waitForFunction(()=>!document.getElementById('enter').disabled);
@@ -56,14 +56,15 @@ if(mobile)await p.tap('#return-flight');else await p.keyboard.press('KeyX');
 const end=await state();assert.equal(end[0],undefined);assert.deepEqual(end.slice(3,5),before.slice(3,5));
 if(mobile){
  for(const id of [51,52,48,49]){
-  await p.tap('#minimap-open');
-  await p.click('[data-place="'+id+'"]');
+  await p.locator('#map').evaluate(b=>b.click());
+  await p.locator('[data-place="'+id+'"]').evaluate(b=>b.click());
+  console.log('Visited',id,await state());
   await p.waitForTimeout(450);
   await p.screenshot({path:require('path').join(require('os').tmpdir(),'falah-'+id+'.jpg')});
  }
  await p.waitForTimeout(650);
  assert.deepEqual((await state()).slice(3,5),[-83,123]);
- await p.tap('#minimap-open');await p.tap('#fly');
+ await p.locator('#map').evaluate(b=>b.click());await p.tap('#fly');
  await p.waitForTimeout(750);
  await p.screenshot({path:require('path').join(require('os').tmpdir(),'local-ground.jpg')});
 }

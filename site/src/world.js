@@ -504,7 +504,7 @@ export async function createWorld(canvas,progress,notify){
     7:{x:-3.55,z:-51,yaw:Math.PI/2,pitch:.096},
     19:{x:-18.84,z:-51,yaw:-Math.PI/2,pitch:-.084,floor:1.12},
     22:{x:24.42,z:-81.77,yaw:-.156,pitch:-.123,floor:.90}};
-  for(const stop of coastStops)custom[stop.id]={...stop,pitch:stop.id===49?.16:-.06,floor:.04};
+  for(const stop of coastStops)custom[stop.id]={...stop,pitch:stop.id===49?.32:.035,floor:.04};
   for(const spot of spots)custom[spot.id]=spot;
   for(const [id,v] of pickups){
     custom[id]=rides.pickup(v.id);

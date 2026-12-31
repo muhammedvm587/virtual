@@ -7,8 +7,8 @@ export const seaFit=()=>false,shipPier=()=>false,onPier=()=>false,seaWater=()=>f
 export const coastStops=[
  {id:49,name:'Seethi Sahib School',x:-83,z:123,yaw:3.01,hint:'The school overlooks the parking ground.'},
  {id:50,name:'Kundamkuzhi road',x:-12,z:91,yaw:-2.59,hint:'Follow the local road back to the college entrance.'},
- {id:51,name:'CP Store',x:53,z:15.5,yaw:Math.PI/2,hint:'The red awning beside the masjid.'},
- {id:52,name:'Life Line Mart',x:5,z:114,yaw:-1.42,hint:'Seethi Sahib School Road · Kundamkuzhi.'}
+ {id:51,name:'CP Store',x:56.6,z:15.5,yaw:Math.PI/2,hint:'The red awning beside the masjid.'},
+ {id:52,name:'Life Line Mart',x:3.2,z:114.6,yaw:-1.42,hint:'Seethi Sahib School Road · Kundamkuzhi.'}
 ];
 export function coastLocation(x,z){
  if(x>=46&&x<57&&z>10&&z<22)return 51;

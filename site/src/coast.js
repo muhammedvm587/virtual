@@ -74,7 +74,8 @@ export function buildNeighbourhood(scene){
    panel(-1.26+i*.28,1.1+j*.34,.1,.21,.26,[0xf4a338,0xa73e33,0x80a960,0xf6d766][(i+j*3)%4]);
   panel(0,.12,.16,3.06,.87,0x725444);panel(0,1,.18,3.2,.085,0xeadac0);
   for(let i=0;i<32;i++)panel(-3.1+i*.2,2.35,1.28,.205,.49,cp?(i%2?0xb04a40:0x9c3438):0x554539,-1.27);
-  sign(group,0,3.1,.12,0,5.9,.85,name);
+  if(cp)panel(0,2.13,1.29,6.4,.23,0xc33830);
+  sign(group,0,3.14,.12,0,5.9,.79,name);
  }
  storefront('CP Store',50.02,15.5,Math.PI/2,true);
  storefront('Life Line Mart',9.94,113.5,-Math.PI/2+.153,false);
