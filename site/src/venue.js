@@ -102,8 +102,9 @@ export function broadcast(scene,venue,refresh,notify){
     yt.mute(!requested||!enabled||!near);
   }
   let activeId='',url='',lastCheck=0,busy=false,near=false,enabled=false,requested=false;
-  let state=null,failTime=0;
+  let state=null,failTime=0,transfer=null,stallAt=0,playhead=-1;
   function clear(){
+    stallAt=0;playhead=-1;
     yt?.remove();yt=null;
     video.pause();video.removeAttribute('src');video.load();
     if(url)URL.revokeObjectURL(url);
@@ -158,20 +159,31 @@ export function broadcast(scene,venue,refresh,notify){
         venue.backing.visible=true;venue.idle.visible=false;syncYT();refresh();return;
       }
       if(next.kind==='upload'){
-        const chunks=[];
-        for(let i=0;i<next.parts;i++){
-          const part=await fetch('/api/stage?id='+encodeURIComponent(next.id)+'&part='+i,{signal:AbortSignal.timeout(30000)});
-          if(!part.ok)throw Error();chunks.push(await part.blob());
+        const chunks=new Array(next.parts);
+        const controller=transfer=new AbortController();
+        let cursor=0;
+        async function worker(){
+          while(cursor<next.parts){
+            const i=cursor++;
+            const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(30000)]);
+            const part=await fetch('/api/stage?id='+encodeURIComponent(next.id)+'&part='+i,{signal});
+            if(!part.ok)throw Error('Stage part unavailable');
+            chunks[i]=await part.blob();
+          }
         }
+        await Promise.all(Array.from({length:Math.min(3,next.parts)},worker));
+        if(controller.signal.aborted||!near)return;
         url=URL.createObjectURL(new Blob(chunks,{type:next.type}));
       }
       activeId=next.id;
       video.src=url || next.url;video.load();
     }catch(error){
+      if(transfer?.signal.aborted)return;
+      transfer?.abort();
       console.warn('Stage playback',error.name,error.message);
       failTime=Date.now();if(!activeId)notify('Connecting to the stage…');
     }
-    finally{busy=false}
+    finally{busy=false;transfer=null}
   }
   return {
     project,
@@ -183,7 +195,19 @@ export function broadcast(scene,venue,refresh,notify){
         if(near&&playing){lastCheck=0;sync()}
         sound();
       }
-      if(!near&&activeId)clear();
+      if(!near){transfer?.abort();if(activeId)clear()}
+      if(near&&enabled&&activeId&&!yt&&state?.playing){
+        const now=Date.now();
+        if(playhead!==video.currentTime||!stallAt){playhead=video.currentTime;stallAt=now}
+        else if(now-stallAt>4000){
+          stallAt=now;
+          if(video.readyState>=2&&video.paused)sync();
+          else if(video.readyState>=1&&Number.isFinite(video.duration)){
+            video.currentTime=Math.min(video.duration,video.currentTime+.05);
+            sync();
+          }
+        }
+      }else stallAt=0;
       if(near && enabled && !busy && Date.now()-lastCheck>4800 && Date.now()-failTime>3500)check();
       return {render:near && enabled && display.visible && !video.paused,
         available:near && (display.visible||!!yt), sound:yt?requested:!video.muted,playing:!!state?.playing};

@@ -3,7 +3,7 @@ import { createQuiz } from './quiz.mjs';
 import { fleet } from '../site/src/roads.js';
 import { canDrive } from '../site/src/drive-zone.js';
 import { visitors } from '../site/src/visitors.js';
-import { validDrive } from '../site/src/drive-rules.js';
+import { validDrive, extents } from '../site/src/drive-rules.js';
 import { createRaces, raceVehicle } from './races.mjs';
 
 const rooms = new Map();
@@ -111,6 +111,22 @@ export function localPlayers(site,room="",cloud=null) {
       vehicle.x = parked.x;
       vehicle.z = parked.z;
       vehicle.yaw = heading(parked.yaw);
+    }
+    // Do not let an abandoned bus close the entrance. Only return it to
+    // its own bay when that bay is unoccupied. Never move a driven vehicle.
+    const home=fleet.find(v=>v.id===vehicle.id);
+    if(home){
+      const {w,d}=extents(home,vehicle.yaw);
+      if(Math.abs(vehicle.x)<w/2+3 && (Math.abs(vehicle.z-2.5)<d/2+3 || Math.abs(vehicle.z+25)<d/2+.75)){
+        const bay={...home,speed:0};
+        const people=visitors(Date.now());
+        for(const s of sessions.values())if(s.player)people.push(s.player);
+        const size=extents(home,home.yaw);
+        if(!people.some(p=>Math.abs(home.x-p.x)<size.w/2+.38&&Math.abs(home.z-p.z)<size.d/2+.38)&&
+           validDrive(bay,bay,fleetState.values(),people)){
+          Object.assign(vehicle,{x:home.x,z:home.z,yaw:home.yaw});
+        }
+      }
     }
     vehicle.speed = 0;
     vehicle.owner = vehicle.outfit = null;
@@ -229,15 +245,15 @@ export function localPlayers(site,room="",cloud=null) {
   update.restore=data=>{
     if(!data)return;
     fleetAt=data.fleetAt||0;
-    for(const v of data.vehicles||[])if(fleetState.has(v.id))Object.assign(fleetState.get(v.id),v);
+    if(data.parkingVersion===1)for(const v of data.vehicles||[])if(fleetState.has(v.id))Object.assign(fleetState.get(v.id),v);
     races.restore(data.winners);
   };
-  update.saved=()=>({fleetAt,vehicles:[...fleetState.values()].map(({id,x,z,yaw})=>({id,x,z,yaw})),winners:races.saved()});
+  update.saved=()=>({parkingVersion:1,fleetAt,vehicles:[...fleetState.values()].map(({id,x,z,yaw})=>({id,x,z,yaw})),winners:races.saved()});
   update.view=()=>({players:Array.from(sessions.values(),s=>races.view(s.player)),vehicles:[...fleetState.values()]});
-  update.snapshot=()=>({fleetAt,sessions:[...sessions],fleet:[...fleetState],race:races.snapshot()});
+  update.snapshot=()=>({parkingVersion:1,fleetAt,sessions:[...sessions],fleet:[...fleetState],race:races.snapshot()});
   update.resume=data=>{
     fleetAt=data.fleetAt||0;
-    for(const [id,v] of data.fleet)fleetState.set(id,v);
+    for(const [id,v] of data.fleet)if(data.parkingVersion===1||v.owner)fleetState.set(id,v);
     races.resume(data.race);
     for(const [token,s] of data.sessions){
       sessions.set(token,s);

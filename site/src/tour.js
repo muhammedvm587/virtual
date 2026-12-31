@@ -1,14 +1,14 @@
 import {districtAt} from './districts.js';
 import {spots} from './quiz-spots.js';
 import {roomAt} from './relocation.js';
-import {fleet,onRoad} from './roads.js';
-export const pickups=new Map(fleet.map((v,i)=>[i<6?[20,21,25,26,27,28][i]:34+i-6,v]));
+import {fleet,onRoad,inParking,gardenAt,gardens} from './roads.js';
+export const pickups=new Map(fleet.map((v,i)=>[i<6?[20,21,25,26,27,28][i]:i>=15?46+i-15:34+i-6,v]));
 // Entries 1–16 match the original Blender cameras.
 export const places = [
   ['Campus overview','The blue gate, college and west wing surround the open convocation ground.'],
   ['Second entrance','Turn right before the yellow arch for Chaya Makkani. Through the arch, turn left for the stage.'],
   ['College','Fifteen pointed arches line the college. The stairs at the left lead to the computer lab.'],
-  ['Convocation ground','The event courtyard looks back toward the gates and school buses.'],
+  ['Convocation ground','The event courtyard looks back toward the campus gates.'],
   ['Masjid courtyard','The masjid stands across the road to the right as you face the blue gate. Please keep the prayer area quiet.'],
   ['Main entrance','The masjid is across the road to your right. For Chaya Makkani, turn right inside the blue gate before the yellow arch.'],
   ['Convocation stage','Sit in a free blue chair to watch the stage. Sound is optional near the screen.'],
@@ -24,8 +24,8 @@ export const places = [
   ['Chaya Makkani','Follow the lights to the tea and Maggi counter on the right. Press E beside a blue chair to sit.'],
   ['Classroom','The college classrooms overlook the covered corridor. Take the stairs down to the dining hall.'],
   ['On stage','Stand at the lectern and look out over the audience. The steps are at the end of the platform.'],
-  ['Car pickup','The car starts beside the gate. Approach it and tap Ride or press R.'],
-  ['Bike pickup','The motorcycle starts farther along the road. Approach it and tap Ride or press R.'],
+  ['Car pickup','Find the car in West parking, row A. Approach it and tap Ride or press R.'],
+  ['Bike pickup','Find the motorcycle in West parking, row A. Approach it and tap Ride or press R.'],
   ['Conference hall','The corner door connects the hall to the library. Press E near an armchair to sit or stand.'],
   ['Chaya counter','Press E or tap Get chaya for a free glass. Sit at a red table, then press Q or tap Drink.'],
   ['Pond','Walk straight through the small gate and down the steps to swim. Follow the steps back up to leave.'],
@@ -35,12 +35,17 @@ export const places = [
   ['College arches','Enter through the arches left of the glass tower to reach the halls.'],
   ['Computer lab stairs','Go up one flight, turn right at the landing and return to the front gallery for the lab.'],
   ['OPAC counter','The Conference Hall entrance is inside the library, to the right of the OPAC counter.'],
-  ...fleet.slice(6).map(v=>[v.label,'Press R or tap Ride. Move before steering, leave space for wide turns and park with R.']),
-  ...spots.map(s=>[s.label,'Press K or tap Quiz. Each new correct answer earns 10 game coins.'])
+  ...fleet.slice(6,15).map(v=>[v.label,'Press R or tap Ride. Move before steering, leave space for wide turns and park with R.']),
+  ...spots.map(s=>[s.label,'Press K or tap Quiz. Each new correct answer earns 10 game coins.']),
+  ...fleet.slice(15).map(v=>[v.label,'Find this truck in row B of West parking.']),
+  ['West parking','Cars and bikes are in row A. Buses and trucks are in row B. Take the centre lane to the main road.'],
+  ...gardens.map(g=>[g.name,g.hint])
 ];
 export const airborne = new Set([1,4,16]);
 export const goals = [9,11,12];
 export function locate(x,y,z) {
+  if(inParking(x,z))return 48;
+  const garden=gardenAt(x,z);if(garden)return garden.id;
   if(z>1 && onRoad(x,z)){
     for(const [place,v] of pickups)if(Math.hypot(x-v.x,z-v.z)<3.45)return place;
     return 6;

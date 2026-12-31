@@ -1,3 +1,5 @@
+import {addGardens} from './gardens.js';
+import {gardens} from './roads.js';
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/GLTFLoader.js';
 
@@ -84,7 +86,7 @@ function addDaylight(scene, renderer) {
     left: -span, right: span, bottom: -span, top: span, near: 1, far: 190
   });
   sunlight.shadow.camera.updateProjectionMatrix();
-  sunlight.shadow.mapSize.setScalar(cinematic?4096:2048);
+  sunlight.shadow.mapSize.setScalar(cinematic?2048:1024);
   sunlight.shadow.normalBias = 0.065;
   sunlight.shadow.bias = -0.00038;
   renderer.shadowMap.enabled = !compact;
@@ -107,6 +109,16 @@ function addDaylight(scene, renderer) {
       uniform float mist;
       uniform vec3 sunDir;
       varying vec3 direction;
+      float hash21(vec2 p){
+        vec3 q=fract(vec3(p.xyx)*.1031);
+        q+=dot(q,q.yzx+33.33);
+        return fract((q.x+q.y)*q.z);
+      }
+      float vapor(vec2 p){
+        vec2 i=floor(p),u=fract(p);u=u*u*(3.-2.*u);
+        return mix(mix(hash21(i),hash21(i+vec2(1.,0.)),u.x),
+                   mix(hash21(i+vec2(0.,1.)),hash21(i+1.),u.x),u.y);
+      }
       void main() {
         vec3 d = normalize(direction);
         vec3 horizon = vec3(0.86, 0.92, 0.96);
@@ -121,6 +133,15 @@ function addDaylight(scene, renderer) {
         backdrop += glow*mix(vec3(.34,.225,.105),vec3(.04,.06,.11),afterDark);
         backdrop += warmth*pow(alignment,49.)*vec3(.8,.28,.05);
         backdrop = mix(backdrop, vec3(.7,.78,.84),mist*.56*(1.-smoothstep(0.,.29,d.y)));
+        if(d.y>.016){
+          vec2 p=d.xz/(d.y+.19)*vec2(2.2,3.7);
+          float f=vapor(p)*.57+vapor(p*2.13)*.27+vapor(p*5.1)*.16;
+          float clouds=smoothstep(.48,.77,f)*smoothstep(.02,.23,d.y);
+          vec3 lit=mix(vec3(.88,.94,1.),vec3(1.,.61,.35),warmth);
+          backdrop=mix(backdrop,lit*(.72+.36*f+.43*glow),clouds*.76*(1.-afterDark));
+          float star=step(.997,hash21(floor(d.xz/(d.y+.48)*340.)));
+          backdrop+=vec3(star*.52*afterDark*smoothstep(.12,.4,d.y));
+        }
         vec3 disc = mix(vec3(2.6,1.55,.71),vec3(.91,.97,1.),afterDark);
         gl_FragColor = vec4(mix(backdrop,disc,smoothstep(.99942,.99967,alignment)),1.);
         #include <colorspace_fragment>
@@ -129,6 +150,19 @@ function addDaylight(scene, renderer) {
   sky.frustumCulled = false;
   sky.renderOrder = -10;
   scene.add(sky);
+  if(cinematic){
+    // A small reflection panorama for vehicle paint, steel and glass.
+    const env=document.createElement('canvas');env.width=512;env.height=256;
+    const ctx=env.getContext('2d'),gradient=ctx.createLinearGradient(0,0,0,256);
+    for(const [k,color] of [[0,'#5086ba'],[.43,'#e4f4ff'],[.49,'#fff1cf'],[.52,'#546753'],[1,'#604940']]){
+      gradient.addColorStop(k,color);
+    }
+    ctx.fillStyle=gradient;ctx.fillRect(0,0,512,256);
+    ctx.fillStyle='#fff9dc';ctx.fillRect(120,36,52,80);
+    const map=new THREE.CanvasTexture(env);
+    map.mapping=THREE.EquirectangularReflectionMapping;map.colorSpace=THREE.SRGBColorSpace;
+    scene.environment=map;
+  }
   scene.fog = new THREE.FogExp2(0xddebf2, 0.0049);
 
   // A landscape beyond the model's cut edges is visual scenery only.
@@ -143,9 +177,10 @@ function addDaylight(scene, renderer) {
     u.afterDark.value=d;u.warmth.value=w;u.mist.value=mist;u.sunDir.value.fromArray(sun);
     skyLight.color.set(0xe4f3ff).lerp(palette.set(0xb1c6ff),d).lerp(palette.set(0xffdbcc),.38*w);
     skyLight.groundColor.set(0xffe5d5).lerp(palette.set(0xc69da1),d);
-    skyLight.intensity=1.78-1.16*d;
+    if(cinematic)scene.environmentIntensity=.48-.37*d;
+    skyLight.intensity=1.57-.95*d;
     sunlight.color.set(0xfff1d9).lerp(palette.set(0x96b5ee),d).lerp(palette.set(0xff9956),w);
-    sunlight.intensity=(2.10-1.69*d)*(1-.17*w);
+    sunlight.intensity=(2.44-2.03*d)*(1-.17*w);
     sunlight.position.copy(u.sunDir.value);
     sunlight.position.y=Math.max(.16,sunlight.position.y);
     sunlight.position.normalize().multiplyScalar(90).add(sunlight.target.position);
@@ -341,7 +376,8 @@ export async function createWorld(canvas,progress,notify){
   addConferenceHall(scene,venue.extras,seats);
   await yieldFrame();
   progress(85,'Building seats');await yieldFrame();
-  addAudience(scene,seats,venue.extras,labels.register,compact);
+  addGardens(scene,venue.extras,seats);
+  const showGuests=addAudience(scene,seats,venue.extras,labels.register,compact);
   const updateCrowd=crowdLevels(scene);
   quizSigns(scene,venue.extras);
   const terrain=new CampusCollision(campus,venue.extras);
@@ -391,7 +427,6 @@ export async function createWorld(canvas,progress,notify){
   const screen=broadcast(scene,venue,()=>{dirty=true},notify);
   let scale=mobileDetail?.74:compact?.88:1, baseRatio=1, sampleStart=0, samples=0, previous=0, fastWindows=0;
   function adapt(time,playing){
-    if(cinematic)return;
     // Measure animation callbacks, not optional draws while standing still.
     if(playing && previous && time-previous>750 && scale>.58){scale=.58;renderer.setPixelRatio(baseRatio*scale);dirty=true}
     if(!playing || overview || !previous || time-previous>750){
@@ -430,10 +465,11 @@ export async function createWorld(canvas,progress,notify){
   }
   const entrance=cameras.get(6);
   entrance.getWorldPosition(eye.position);entrance.getWorldQuaternion(eye.quaternion);
-  const custom={...destinations,...roomDestinations,3:{x:4.37,z:-36.7,yaw:.015,pitch:.174},
+  const custom={48:{x:-46,z:22,floor:.04,yaw:Math.PI,pitch:-.11},...destinations,...roomDestinations,3:{x:4.37,z:-36.7,yaw:.015,pitch:.174},
     7:{x:-3.55,z:-51,yaw:Math.PI/2,pitch:.096},
     19:{x:-18.84,z:-51,yaw:-Math.PI/2,pitch:-.084,floor:1.12},
     22:{x:24.42,z:-81.77,yaw:-.156,pitch:-.123,floor:.90}};
+  for(const g of gardens)custom[g.id]={x:g.x,z:g.z+2,floor:0,yaw:0,pitch:-.12};
   for(const spot of spots)custom[spot.id]=spot;
   for(const [id,v] of pickups){
     custom[id]=rides.pickup(v.id);
@@ -461,7 +497,7 @@ export async function createWorld(canvas,progress,notify){
     const next=campusClimate(epoch,mode);
     if(mode==='auto' || climate?.mode!==mode){
       daylight(next);
-      if(dark!==next.lamps){dark=next.lamps;event.toggle(dark);districts.night(dark)}
+      if(dark!==next.lamps){dark=next.lamps;showGuests(dark);event.toggle(dark);districts.night(dark)}
       dirty=true;
     }
     climate=next;
@@ -517,7 +553,7 @@ export async function createWorld(canvas,progress,notify){
     screen.project(camera);
     updateCrowd(camera);
     renderer.render(scene,camera);
-    if(compact&&pending.length<2){
+    if(pending.length<2){
       const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
       if(fence){pending.push(fence);gl.flush()}
     }
@@ -569,7 +605,7 @@ export async function createWorld(canvas,progress,notify){
     }
     const status=screen.update(player.x,player.z,playing && !overview);
     if(changed || dirty || (status.render && time-lastVideo>33) || (playing && pondView.ripple(time))){
-      if(compact&&!gpuReady()){dirty=true;return status}
+      if(!gpuReady()){dirty=true;return status}
       draw(time);lastVideo=time;
     }
     return status;

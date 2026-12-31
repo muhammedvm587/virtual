@@ -1,3 +1,4 @@
+import {parking,serviceBays} from './roads.js';
 // The client and multiplayer server use the same ground plan. Coordinates
 // are metres in the game, with the main entrance at (0,0) facing -Z.
 import {onRoad} from './roads.js';
@@ -18,9 +19,9 @@ const obstacles=[
   // drape open. These coordinates include the tea court's (-6.9,9.1) shift.
   [14.17,26.65,-7.04,-1.82],[8.24,40.05,-19.83,-15.52],
   [11.29,13.65,-14.45,-13.62],[32.95,33.11,-14.33,-2.11],
-  [10.41,13.3,-4.85,-2.86],[29.95,30.73,-13.16,-9.61],
+  [29.95,30.73,-13.16,-9.61],
   [16.03,16.86,-13.86,-12.02],[23.5,24.35,-13.15,-12.41],
-  [4,4.1,-12.32,-12.20],[4.44,7.12,-18.17,-13.35],
+  [4,4.1,-12.32,-12.20],
   [4.12,7.12,-20.02,-17.46],
   // The anniversary arch has separate footings. Keep the gaps in the
   // fence on either side, including the side entrance by the tea court.
@@ -28,8 +29,8 @@ const obstacles=[
   [4.3,7.55,-25.06,-24.94],[12.1,51,-25.06,-24.94],
   [-7.62,-4.42,-24.41,-24.25],
   // Event tents, parked hatchback and motorcycles.
-  [-8.35,-4.95,-38.7,-35.3],[18.41,20.67,-29.76,-25.41],
-  [-20.97,-17.57,-64.7,-61.3],[-18.45,-14.39,-66.89,-65.11],
+  [-8.35,-4.95,-38.7,-35.3],
+  [-20.97,-17.57,-64.7,-61.3],
   // School canopy, outdoor stage, audience, mixing desk and PA towers.
   [-28.12,-23.12,-54.5,-39.45],[-26.8,-24.65,-39.5,-38],
   [-22,-13.78,-59.28,-42],[-10.75,2.13,-58.28,-43.72],
@@ -89,6 +90,11 @@ export function canDrive(x,z,w=0,d=0){
   if(!Number.isFinite(x)||!Number.isFinite(z)||!Number.isFinite(w)||!Number.isFinite(d)||w<0||d<0)return false;
   const a=w/2+.05,b=d/2+.05;
   const left=x-a,right=x+a,far=z-b,near=z+b;
+  // The open apron connects directly to the existing northern road.
+  if(left>=parking.left&&right<=parking.right&&near<=parking.back&&far>=2.61){
+    if(serviceBays.some(([,u,v,width,depth])=>Math.abs(x-u)<a+width/2&&Math.abs(z-v)<b+depth/2))return false;
+    return !(Math.abs(Math.abs(x+46)-2.35)<a+.07&&Math.abs(z-46.7)<b+.07);
+  }
   if(far>=2.6 || left < -45.6 || right > 50.6 || far>0 && (left < -2.94 || right > 2.94)){
     // On a bend the middle of the inside edge can leave the road even
     // while all four corners are on asphalt. Check the closest point to

@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { createPerson, posePerson } from './people.js';
 import { movement } from './tour.js';
-import { fleet,lapLength,roadPoint,roadHeight,roadFit,onRoad,raceColors,raceSpeeds,coastDeceleration } from './roads.js';
+import { parking,serviceBays,fleet,lapLength,roadPoint,roadHeight,roadFit,onRoad,raceColors,raceSpeeds,coastDeceleration } from './roads.js';
 import { canDrive } from './drive-zone.js';
 import { extents,blocksPerson } from './drive-rules.js';
 import {transportBody,transportRider} from './transport.js';
@@ -152,7 +152,21 @@ function buildLoop(scene) {
   surface.setAttribute('position',new T.Float32BufferAttribute(positions,3));
   surface.setAttribute('color',new T.Float32BufferAttribute(colours,3));
   surface.setIndex(faces);surface.computeVertexNormals();
-  const asphalt=new T.Mesh(surface,new T.MeshLambertMaterial({vertexColors:true}));
+  // World-space road grain keeps a consistent scale around bends.
+  const uv=[],grit=new Uint8Array(256*256*4);
+  for(let i=0;i<positions.length;i+=3)uv.push(positions[i]/5,positions[i+2]/5);
+  surface.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  let noise=971;
+  for(let i=0;i<grit.length;i+=4){
+    noise=(Math.imul(noise,1664525)+1013904223)>>>0;
+    const level=176+(noise>>>26);
+    grit.set([level,level+2,level+5,255],i);
+  }
+  const grain=new T.DataTexture(grit,256,256);
+  grain.wrapS=grain.wrapT=T.RepeatWrapping;
+  grain.magFilter=T.LinearFilter;grain.minFilter=T.LinearMipmapLinearFilter;
+  grain.generateMipmaps=true;grain.needsUpdate=true;
+  const asphalt=new T.Mesh(surface,new T.MeshLambertMaterial({vertexColors:true,map:grain}));
   asphalt.name='Asphalt and lane markings';asphalt.receiveShadow=true;group.add(asphalt);
 
   const trees=[],poles=[],reflectors=[];
@@ -166,6 +180,7 @@ function buildLoop(scene) {
     if(z<11 && x>-55 && x<59)continue;
     for(const side of [-1,1]){
       const offset=side*(width+.74),u=x+nx*offset,v=z+nz*offset;
+      if(u>=parking.left&&u<=parking.right&&v>9&&v<47)continue;
       poles.push([u,.37,v,.11,1.03,.11,0xe5dfcc]);
       reflectors.push([u,.737,v,.119,.127,.119,side>0?amber:0xf39776]);
       if(i%4===0 && side===1){
@@ -177,6 +192,7 @@ function buildLoop(scene) {
       // Leave space above the garden and the mosque. Plant in loose groups
       // behind the path, so the chase camera can see past the road edge.
       const q=side*(width+4.25+random()*2.9),sx=x+nx*q,sz=z+nz*q;
+      if(sx>-76&&sx<73&&sz>9&&sz<49)continue;
       if(sx>-23 && sx<51 && sz<40)continue;
       const s=1.5+random()*1.52;
       const short=i%3===0;
@@ -334,6 +350,49 @@ function customize(body,v){
 
 import {visitors} from './visitors.js';
 import {finishVehicle} from './finish.js';
+function addParking(scene){
+  const {left,right,front,back}=parking;
+  const w=right-left,d=back-front;
+  const canvas=document.createElement('canvas');
+  canvas.width=w*20;canvas.height=d*20;
+  const ctx=canvas.getContext('2d');
+  ctx.scale(20,20);ctx.translate(-left,-front);
+  ctx.fillStyle='#3d4851';ctx.fillRect(left,front,w,d);
+  ctx.fillStyle='#dbe1db';
+  ctx.font='bold 1.1px Arial';ctx.textAlign='center';
+  fleet.forEach((v,i)=>{
+    const width=v.heavy?4.98:3.8,depth=v.heavy?10:6.5;
+    ctx.lineWidth=.09;ctx.strokeStyle='#e5e6d8';
+    ctx.strokeRect(v.x-width/2,v.z-depth/2,width,depth);
+    ctx.fillText((v.heavy?'B':'A')+(v.heavy?i-7:i+1),v.x,v.heavy?33.35:20.65);
+  });
+  ctx.fillStyle='#f7c460';
+  for(let x=-71;x<-20;x+=4)ctx.fillRect(x,26.8,2,.14);
+  for(const x of [-50,-42]){
+    ctx.save();ctx.translate(x,16);if(x===-42)ctx.rotate(Math.PI);
+    ctx.fillRect(-.15,-1,.30,4);ctx.beginPath();ctx.moveTo(-1,-1);ctx.lineTo(0,-3);
+    ctx.lineTo(1,-1);ctx.fill();ctx.restore();
+  }
+  const mat=new T.CanvasTexture(canvas);mat.colorSpace=T.SRGBColorSpace;mat.anisotropy=4;
+  const pad=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshLambertMaterial({map:mat}));
+  pad.rotation.x=-Math.PI/2;pad.position.set((left+right)/2,roadHeight+.001,(front+back)/2);
+  pad.receiveShadow=true;pad.name='West parking';scene.add(pad);
+  const panel=document.createElement('canvas');panel.width=768;panel.height=192;
+  const p=panel.getContext('2d');p.fillStyle='#0b3c45';p.fillRect(0,0,768,192);
+  p.fillStyle='#ffd586';p.font='bold 132px Arial';p.fillText('P',28,143);
+  p.fillStyle='white';p.font='bold 66px Arial';p.fillText('WEST PARKING',154,88);
+  p.font='33px Arial';p.fillText('A   Cars & bikes       B   Buses & trucks',155,148);
+  const tex=new T.CanvasTexture(panel);tex.colorSpace=T.SRGBColorSpace;
+  for(const [x,z,angle] of [[-46,46.7,Math.PI]]){
+    const sign=new T.Mesh(new T.PlaneGeometry(5.6,1.4),new T.MeshBasicMaterial({map:tex,side:T.DoubleSide}));
+    sign.rotation.y=angle;sign.position.set(x,2.4,z);scene.add(sign);
+    for(const dx of [-2.35,2.35]){
+      const pole=new T.Mesh(new T.BoxGeometry(.1,2.1,.1),new T.MeshLambertMaterial({color:0x173e43}));
+      pole.position.set(x+dx,1.05,z);scene.add(pole);
+    }
+  }
+}
+
 export function addRides(scene,campus,extras) {
   let active=null,self=null,pedestrians=[],walking=visitors(Date.now());
   const vehicles=[],guests=new Map();
@@ -348,7 +407,17 @@ export function addRides(scene,campus,extras) {
       if(t.isMesh){shared.add(t.geometry);shared.add(t.material)}
     });
   });
+  // Only the rideable clones should remain in the world.
+  const duplicates=[];
+  campus.traverse(o=>{if(/^(Hatchback|Motorcycle)/.test(o.name))duplicates.push(o)});
+  for(const o of duplicates)o.removeFromParent();
+  for(const [name,x,z] of serviceBays){
+    const model=campus.getObjectByName(name);
+    if(model){model.position.set(x,roadHeight,z);model.updateMatrix()}
+  }
+  for(const x of [-48.35,-43.65])extras.push({x,z:46.7,w:.1,d:.1,minY:0,maxY:2.1});
   buildLoop(scene);
+  addParking(scene);
   function place(v) {
     const {x,z,yaw}=v;
     Object.assign(v.box,{x,z},extents(v,yaw));
@@ -614,6 +683,7 @@ export function addRides(scene,campus,extras) {
 
   // Shorten the chase boom before a gatepost or wall enters the sightline.
   // Raise the camera as it retracts to keep the rider and the next turn in view.
+  let cameraVehicle,previousRange=0,cameraTime=0;
   function camera(yaw=active?.yaw){
     if(!active)return null;
     const car=active.type==='Car',far=active.heavy?active.length*.5+6.1:car?6.3:4.45;
@@ -624,6 +694,19 @@ export function addRides(scene,campus,extras) {
       if(!canDrive(active.x+d*s,active.z+d*c,.24,.24)){
         range=d-far/32;break;
       }
+    }
+    const now=performance.now();
+    if(cameraVehicle===active&&now-cameraTime<500&&range>previousRange){
+      range=previousRange+(range-previousRange)*(1-Math.exp(-(now-cameraTime)/150));
+    }
+    previousRange=range;cameraVehicle=active;cameraTime=now;
+    // A tall chase view can intersect either arch although the road is clear.
+    if(active.heavy && Math.abs(active.x)<6 && Math.min(Math.abs(active.z),Math.abs(active.z+25))<far+1){
+      const gap=Math.min(Math.abs(active.z),Math.abs(active.z+25));
+      const lift=Math.max(0,Math.min(1,(far+1-gap)/4));
+      return {x:active.x+range*s,z:active.z+range*c,yaw,
+        y:active.height+2.76+(1-range/far)*1.8+lift*5.2,
+        pitch:-.41-(1-range/far)*.82-lift*.31*range/far};
     }
     const ratio=1-range/far;
     if(active.heavy)return {x:active.x+range*s,z:active.z+range*c,yaw,

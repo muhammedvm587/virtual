@@ -1,5 +1,5 @@
 import {pondBounds,pondGarden,pondEntry,stairEnd,stepSurface} from './pond-layout.js';
-import {onRoad,roadHeight} from './roads.js';
+import {onRoad,roadHeight,parking,inParking,gardenAt,serviceBays} from './roads.js';
 
 // The GLB is batched by material. Keep the architecture in Blender metres,
 // where north is positive Y, and convert to Three's -Z at the API boundary.
@@ -85,6 +85,7 @@ export class CampusCollision {
     }
 
     // Main road, entrance compound, jubilee gate and east service court.
+    slab(parking.left,parking.right,-parking.back,-parking.front,roadHeight);
     slab(-46, 51, -9.5, -2.5, .03);
     slab(-2.95, 2.95, -2.5, 25, .016);
     wall(-46, -3.02, -.18, .18);
@@ -282,12 +283,10 @@ export class CampusCollision {
       box(x,n,w,d,.9,3.7);
     }
     // Movable coaches and trucks are in this.dynamic, not fixed to a bay.
-    for (const [x,n,w,d] of [[19.52,27.58,1.8,4.2],
-      [-21.3,32.5,2.6,1.45],[31,33.6,3,1.64],[5.48,15.76,1.62,3.72],
+    for (const [x,n,w,d] of [
+      ...serviceBays.map(([,x,z,w,d])=>[x,-z,w,d]),
       [2.38,6.2,.58,1.95],[-2.38,9.9,.58,1.95]]) box(x,n,w,d,-1,2.5);
-    for (let i=0;i<4;i++) {
-      box(-18+i*1.04,66,.63,1.9);
-    }
+
   }
 
   inPond(x,z) {
@@ -336,7 +335,7 @@ export class CampusCollision {
     const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))/.085));
     const tryStep = (tx, tz) => {
       const n = -tz;
-      if (!onRoad(tx,tz)) {
+      if (!onRoad(tx,tz)&&!inParking(tx,tz)&&!gardenAt(tx,tz)) {
         if (tx < -45.6 || tx > 50.6 || n > 100.6) return false;
         if (n < -9.4) {
           const garden=tx>=pondGarden.west && tx<=pondGarden.east;

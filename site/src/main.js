@@ -340,8 +340,9 @@ function pause(){
   stopDrive();
   player.resetInput();drag=null;thumb=null;
   resetThumb();
-  world.tick(performance.now(),false,true);
+  hadLock=false;
   if(locked())document.exitPointerLock();
+  world.tick(performance.now(),false,false);
 }
 function resume(){
   if(active() || !started || document.querySelector('dialog[open]'))return;
@@ -381,8 +382,11 @@ function action(code){
   else if(code==='KeyE' && !player.sit())notify('Move closer to a bench or chair to sit.',2600);
   changing=true;
 }
+let hadLock=false;
 document.addEventListener('pointerlockchange',()=>{
-  if(!locked() && active() && !world.overview && !chat.visible)pause();
+  const released=hadLock&&!locked();
+  hadLock=locked();
+  if(released && active() && !world.overview && !chat.visible)pause();
   if(locked() && !active())document.exitPointerLock();
 });
 window.addEventListener('keydown',e=>{

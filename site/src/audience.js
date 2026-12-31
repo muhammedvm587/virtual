@@ -102,10 +102,11 @@ function batch(scene,name,g,paint,items) {
     mesh.setColorAt(i,new T.Color(colour));
   });
   mesh.castShadow=mesh.receiveShadow=true;
-  scene.add(mesh);
+  scene.add(mesh);return mesh;
 }
 
 export function addAudience(scene,seats,extras,register=()=>{},compact=false) {
+  const tags=[],bodies=[];
   const chairs=[],people={student:[],usthad:[],shaikh:[],visitor:[]};
   const west=Math.PI/2,center=-51;
   const whites=[0xffffff,0xfff4e4,0xf1f7ff,0xf8f3ed,0xeff8f3];
@@ -118,7 +119,7 @@ export function addAudience(scene,seats,extras,register=()=>{},compact=false) {
       seats.push({x,y:y+1.19,z,yaw:west,label:'Stage chair'});
       return;
     }
-    register(style,x,y+1.45,z);
+    tags.push(register(style,x,y+1.45,z));
     const colour=style==='visitor'?[0xffdcaa,0xbaffdf,0xffbbc7,0xffffff][i%4]:whites[i%5];
     people[style].push({x,y,z,angle:angle+.082*Math.sin(i*13),colour,
       width:.97+.045*Math.cos(i*19),height:1+.036*Math.cos(i*7)});
@@ -154,6 +155,10 @@ export function addAudience(scene,seats,extras,register=()=>{},compact=false) {
   batch(scene,'Convocation chairs',chairShape(compact),new T.MeshLambertMaterial(),chairs);
   const cloth=crowdFabric(true);
   for(const [outfit,instances] of Object.entries(people)) {
-    batch(scene,'Convocation • '+outfit,seatedShape(outfit,compact),cloth,instances);
+    bodies.push(batch(scene,'Convocation • '+outfit,seatedShape(outfit,compact),cloth,instances));
   }
+  return visible=>{
+    for(const body of bodies)if(body)body.visible=visible;
+    for(const tag of tags)if(tag)tag.visible=visible;
+  };
 }

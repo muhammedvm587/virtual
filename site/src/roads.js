@@ -31,6 +31,16 @@ export const fleet=[
   {id:'flatbed',type:'Truck',heavy:true,source:'Flatbed_lorry',label:'Flatbed lorry',
     x:-13.1,z:-35.8,yaw:-halfPi,width:2.416,length:7.03,height:2.68,...speeds(28,42)},
 ];
+// West of the pond, inside the loop. Leave a central drive for the buses.
+export const parking={left:-73,right:-19,front:10,back:47,x:-46,z:22};
+export function inParking(x,z){
+  return x>=parking.left&&x<=parking.right&&z>=parking.front&&z<=parking.back;
+}
+for(const [i,v] of fleet.entries()){
+  v.x=i<8?[-68,-64,-60,-56,-36,-32,-28,-24][i]:-67+5.25*(i-8);
+  v.z=i<8?16:39;
+  v.yaw=i<8?Math.PI:0;
+}
 export const roadHeight=.04;
 // The centre line is exactly 15 m from a rectangle. Reduce road width at
 // the original campus frontage to clear the gate, pond and masjid compound.
@@ -89,3 +99,18 @@ export function roadFit(x,z,w,d){
   }
   return {x,z};
 }
+
+// Two pedestrian stops on the inside of the loop road, outside the gates.
+export const gardens=[
+ {id:49,name:'Pond View Garden',x:-2,z:43,left:-19,right:12,near:38,far:49,
+  hint:'Walk east from West parking to the garden seats overlooking the pond.'},
+ {id:50,name:'Palm Court',x:62,z:26,left:53,right:71,near:10,far:49,
+  hint:'Follow the road beyond the masjid to the palm-lined rest area.'}
+];
+export const gardenAt=(x,z)=>gardens.find(g=>x>=g.left&&x<=g.right&&z>=g.near&&z<=g.far);
+
+export const serviceBays=[
+  ['Generator_lorry',-63,45.6,3.6,2.1],
+  ['Generator_lorry001',-56,45.6,3.6,2.1],
+  ['Green_van',-21.5,39,2.4,4.5]
+];

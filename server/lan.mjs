@@ -16,7 +16,7 @@ const files=new Set([
   '/','/index.html','/style.css',
   ...['campus.bin','entrance.png','academy.png','event.png'].map(name=>'/assets/'+name),
   ...['BufferGeometryUtils','GLTFLoader','three.core','three.module'].map(name=>'/vendor/'+name+'.js'),
-  ...['audience','ceremony','chat','chaya','collision','conference','districts','library','main','night','people','relocation','tea-guests',
+  ...['gardens','audience','ceremony','chat','chaya','collision','conference','districts','library','main','night','people','relocation','tea-guests',
     'labels','minimap','multiplayer','pond-layout','roads','swim','drive-zone','race-courses','racing','race-markers','climate',
     'rides','seats','stage-items','tour','venue','world'].map(name=>'/src/'+name+'.js')
 ]);

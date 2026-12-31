@@ -392,13 +392,8 @@ function approach(scene,campus,extras,lamps) {
     p.needsUpdate=true;mesh.geometry.computeBoundingBox();mesh.geometry.computeBoundingSphere();
   });
   solid(5.62,-18.74,3,2.56,0,1.4);
-  let bikes=0,stacks=0;
+  let stacks=0;
   campus.traverse(node=>{
-    if(node.name.startsWith('Motorcycle') && Math.abs(node.position.z+10)<.1){
-      const x=10.8+1.06*bikes++;
-      node.position.set(x,.056,-3.86);node.rotation.y=0;
-      node.updateMatrix();solid(x,-3.86,.71,1.91,.055,1.28);
-    }
     if(/^Chair.stack/i.test(node.name) && Math.abs(node.position.z+23.4)<.1){
       node.position.set(30.34,.056,-12.79+stacks++*.7);node.updateMatrix();
       solid(node.position.x,node.position.z,.68,.68,.055,1.58);

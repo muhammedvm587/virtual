@@ -20,6 +20,18 @@ export function createMinimap(canvas,background){
     x0=Math.max(0,Math.min(background.width-w,follow*3+117));
     z0=Math.max(0,Math.min(background.height-h,me.z>25?(me.z-25)*3+6:6));
     ctx.drawImage(background,x0,z0,w,h,0,0,w,h);
+    ctx.fillStyle='#324454';ctx.fillRect(px(-73),pz(10),162,111);
+    ctx.strokeStyle='#eef1e3';ctx.lineWidth=1;
+    for(const x of [-70,-66,-62,-58,-54,-38,-34,-30,-26,-22]){
+      ctx.beginPath();ctx.moveTo(px(x),pz(12));ctx.lineTo(px(x),pz(20));ctx.stroke();
+    }
+    ctx.fillStyle='#036a83';ctx.fillRect(px(-46)-14,pz(27)-14,28,28);
+    ctx.fillStyle='white';ctx.font='bold 22px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText('P',px(-46),pz(27));
+    for(const [x,z,number] of [[-2,43,'49'],[62,26,'50']]){
+      ctx.fillStyle='#126345';ctx.fillRect(px(x)-13,pz(z)-11,26,22);
+      ctx.fillStyle='white';ctx.font='bold 17px Arial';ctx.fillText(number,px(x),pz(z));
+    }
     for(const v of fleet){
       ctx.save();ctx.translate(px(v.x),pz(v.z));ctx.rotate(-v.yaw);
       ctx.fillStyle=v.heavy?'#ffbd59':'#abdfff';ctx.strokeStyle='#092932';ctx.lineWidth=1.4;
