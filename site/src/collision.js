@@ -1,5 +1,5 @@
 import {pondBounds,pondGarden,pondEntry,stairEnd,stepSurface} from './pond-layout.js';
-import {coastWalk,coastRoad} from './coast-plan.js';
+import {onPier,seaWater,coastWalk,coastRoad} from './coast-plan.js';
 import {footLink,onRoad,roadHeight,parking,inParking,gardenAt,serviceBays} from './roads.js';
 
 // The GLB is batched by material. Keep the architecture in Blender metres,
@@ -296,6 +296,7 @@ export class CampusCollision {
   }
 
   swimming(x,z) {
+    if(seaWater(x,z))return z>=182.5;
     return this.inPond(x,z) && this.floor(x,z)<=pondEntry.swimFloor+.12;
   }
 
@@ -306,7 +307,8 @@ export class CampusCollision {
     }
     const n = -z;
     if(coastWalk(x,z)){
-      if(Math.abs(x)<1.8&&z>=177)return z<177.35 ? .09 : z<177.63 ? .19 : z<177.92 ? .29 : .36;
+      if(seaWater(x,z))return -Math.min(1.25,(z-179.5)/3);
+      if(onPier(x,z))return z<177.35 ? .09 : z<177.63 ? .19 : z<177.92 ? .29 : .36;
       return coastRoad(x,z)||onRoad(x,z) ? roadHeight : 0;
     }
     let ground = onRoad(x,z) ? roadHeight : 0;
@@ -349,7 +351,8 @@ export class CampusCollision {
         }
       }
       const y = this.floor(tx,tz,ground);
-      if (Math.abs(y-ground) > stepHeight) {
+      const pierStep=tz>177 && (onPier(x,z)!==onPier(tx,tz));
+      if (!pierStep && Math.abs(y-ground) > stepHeight) {
         // Low open edges of the two teaching verandas facing the buses.
         // Leave the pond, upper galleries and all physical walls protected.
         const lip=Math.max(ground,y)===.43 && Math.min(ground,y)>=0 &&

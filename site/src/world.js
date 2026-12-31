@@ -499,6 +499,7 @@ export async function createWorld(canvas,progress,notify){
     7:{x:-3.55,z:-51,yaw:Math.PI/2,pitch:.096},
     19:{x:-18.84,z:-51,yaw:-Math.PI/2,pitch:-.084,floor:1.12},
     22:{x:24.42,z:-81.77,yaw:-.156,pitch:-.123,floor:.90}};
+  custom[60]={x:15,z:199,yaw:0,pitch:-.04,floor:-1.25};
   custom[56]={x:-60,z:69,yaw:Math.PI,pitch:-.12,floor:.04};
   for(const stop of coastStops)custom[stop.id]={...stop,pitch:-.12,floor:stop.id===53?.36:0};
   for(const g of gardens)custom[g.id]={x:g.x,z:g.z+2,floor:0,yaw:0,pitch:-.12};
@@ -585,7 +586,7 @@ export async function createWorld(canvas,progress,notify){
     screen.project(camera);
     // Skip distant vehicles before traversing their wheels and trim.
     for(const v of rides.vehicles){
-      const range=v.boat?90:mobileDetail?(v.heavy?59:42):v.heavy?94:68;
+      const range=v.ship?255:v.boat?90:mobileDetail?(v.heavy?59:42):v.heavy?94:68;
       v.body.visible=!compact||overview||cover||v===rides.active||
         (v.x-camera.position.x)**2+(v.z-camera.position.z)**2<range*range;
     }

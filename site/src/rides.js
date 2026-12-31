@@ -2,7 +2,7 @@ import * as T from 'three';
 import { createPerson, posePerson } from './people.js';
 import { movement } from './tour.js';
 import { parking,serviceBays,fleet,lapLength,roadPoint,roadHeight,roadFit,onRoad,raceColors,raceSpeeds,coastDeceleration } from './roads.js';
-import {boats,berth,seaFit} from './coast-plan.js';
+import {shipPier,boats,berth,seaFit} from './coast-plan.js';
 import {boatBody} from './coast.js';
 import { canDrive } from './drive-zone.js';
 import { extents,blocksPerson } from './drive-rules.js';
@@ -15,6 +15,7 @@ const {clamp}=T.MathUtils;
 function rider(outfit,v) {
   const body=createPerson(outfit);
   posePerson(body,{sitting:true});
+  if(v.ship){body.visible=false;return body}
   if(v.boat){body.position.set(0,.31,-.5);return body}
   if(v.heavy)return transportRider(body,v);
   if(v.type==='Car'){
@@ -548,9 +549,11 @@ export function addRides(scene,campus,extras) {
   }
   function closest(x,z) {
     const pier=Math.abs(x)<1.65&&Math.abs(z-190)<=2.5;
+    const port=shipPier(x,z);
+    if(port&&Math.abs(z-port.z)<4)return vehicles.find(v=>v.id===port.id&&!v.occupied)||null;
     let pick=null,best=pier?2.5:1.64;
     for(const v of vehicles) {
-      if(v.occupied || (pier&&!v.boat))continue;
+      if((v.ship && z<180) || v.occupied || (pier&&!v.boat))continue;
       const dx=x-v.x,dz=z-v.z,c=Math.cos(v.yaw),s=Math.sin(v.yaw);
       const distance=Math.hypot(Math.max(0,Math.abs(dx*c-dz*s)-v.width/2),
         Math.max(0,Math.abs(dx*s+dz*c)-v.length/2));
@@ -613,7 +616,7 @@ export function addRides(scene,campus,extras) {
       const x=v.x+clamp(-v.x,-dt*2,dt*2),z=v.z+clamp(4.94-v.z,-dt*2,dt*2);
       if(free(v,x,z,v.box.w,v.box.d)){v.x=x;v.z=z}
     }
-    const rate=gateTurn||lotTurn?1.25:v.heavy?Math.min(.82,Math.abs(v.speed)/(v.length>8?11:8.75)):
+    const rate=v.ship?Math.min(.31,Math.abs(v.speed)/43):gateTurn||lotTurn?1.25:v.heavy?Math.min(.82,Math.abs(v.speed)/(v.length>8?11:8.75)):
       Math.max(bike?1.92:1.48,Math.abs(v.speed)/11.5);
     const steering=turn*rate*(v.speed<-.12?-1:1);
     let yaw=v.yaw-steering*dt;
@@ -718,6 +721,10 @@ export function addRides(scene,campus,extras) {
     if(!active)return null;
     const car=active.type==='Car',far=active.heavy?active.length*.5+6.1:car?6.3:4.45;
     const s=Math.sin(yaw),c=Math.cos(yaw);
+    if(active.ship){
+      const range=active.length*1.29;
+      return {x:active.x+s*range,z:active.z+c*range,yaw,y:active.height+26,pitch:-.37};
+    }
     if(active.boat)return {x:active.x+s*8,z:active.z+c*8,yaw,y:4,pitch:-.31};
     let range=far;
     for(let i=1;i<=32;i++){
@@ -801,7 +808,7 @@ export function addRides(scene,campus,extras) {
     function spring(v){
       if(v.boat){
         v.body.position.y=.06+.055*Math.sin(ms*.0016+v.x*.3);
-        v.body.rotation.z=.026*Math.sin(ms*.002+v.x);
+        v.body.rotation.z=(v.ship?.004:.026)*Math.sin(ms*.002+v.x);
         v.body.userData.wake.material.opacity=Math.min(.42,Math.max(0,v.speed)*.04);
         if(active===v||v.speed)dirty=true;
         return;

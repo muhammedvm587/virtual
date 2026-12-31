@@ -8,7 +8,7 @@ export function extents(v,yaw) {
   return {w:v.width*c+v.length*s,d:v.length*c+v.width*s};
 }
 export function blocksPerson(p,x,z,w,d,old) {
-  if(p.vehicle || p.y>2.7 || p.y<-.15)return false;
+  if(p.vehicle || p.y>2.7 || (p.y<-.15&&p.z<179))return false;
   const overlap=Math.min(w/2+.31-Math.abs(p.x-x),d/2+.31-Math.abs(p.z-z));
   if(overlap<=0)return false;
   // A guest can arrive next to a moving car. Allow it to back away.

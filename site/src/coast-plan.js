@@ -1,18 +1,38 @@
 // Shared coastline coordinates in metres. Keep the original race circuit intact.
+export const seaBounds={half:450,shore:181,end:1081};
+export const ships=[
+ {id:'liner',label:'Malabar Star',cruise:true,x:-78,width:16,length:78,height:22,paint:0x123968},
+ {id:'cargo1',label:'Coral Trader',x:69,width:14,length:66,height:17,paint:0x0b606c},
+ {id:'cargo2',label:'Monsoon Express',x:124,width:14,length:66,height:17,paint:0x943736}
+].map((v,i)=>({...v,ship:true,boat:true,type:'Boat',z:232,yaw:Math.PI,
+ dock:v.x-Math.sign(v.x)*(v.width/2+3.5),place:57+i,
+ maxSpeed:i?12:14,boostSpeed:i?17:20}));
+export const shipPier=(x,z)=>z>=177&&z<=236&&ships.find(v=>Math.abs(x-v.dock)<1.85);
 export const boats=[-1,1].map((side,i)=>({
  id:'launch'+i,type:'Boat',boat:true,label:i?'Coral launch':'Lagoon launch',
  x:side*3.45,z:190,yaw:Math.PI,width:2.18,length:5.1,height:1.7,
  maxSpeed:11,boostSpeed:16,paint:i?0xe65d37:0x037d8b
 }));
+boats.push(...ships);
 export function berth(v){
+ if(v.ship)return {x:v.dock+Math.sign(v.x)*1.35,z:v.z,yaw:-Math.sign(v.x)*Math.PI/2,pitch:.16,floor:.36};
  return {x:Math.sign(v.x)*1.23,z:190,yaw:-Math.sign(v.x)*Math.PI/2,pitch:-.25,floor:.36};
 }
 export function seaFit(x,z,w,d){
- return Math.abs(x)+w/2<84 && z-d/2>181 && z+d/2<267 &&
-   (z-d/2>195 || Math.abs(x)-w/2>1.91);
+ const edge=z-d/2;
+ return Math.abs(x)+w/2<seaBounds.half && edge>seaBounds.shore && z+d/2<seaBounds.end &&
+   (edge>195 || Math.abs(x)-w/2>1.91) &&
+   (edge>236.3 || ships.every(v=>Math.abs(x-v.dock)>w/2+2.1));
+}
+export function onPier(x,z){
+ return !!shipPier(x,z)||(Math.abs(x)<1.65&&z>=177&&z<=194.7);
+}
+export function seaWater(x,z){
+ return z>179.5&&z<seaBounds.end&&Math.abs(x)<seaBounds.half&&!onPier(x,z);
 }
 export function coastWalk(x,z){
- return (z>=54&&z<=179&&Math.abs(x)<154) || (z>=179&&z<=194.7&&Math.abs(x)<1.65);
+ if(z>179)return z<seaBounds.end&&Math.abs(x)<(z<184?154:seaBounds.half);
+ return !!shipPier(x,z) || (z>=54&&z<=179&&Math.abs(x)<154) || (z>=179&&z<=194.7&&Math.abs(x)<1.65);
 }
 // Two sweeping S bends and two 28 m radius hairpins link the seafront to campus.
 const left=[[-60,54],[-60,75]];
@@ -39,10 +59,12 @@ export function coastRoad(x,z){
 }
 export const coastStops=[
  {id:51,name:'Coast Market',x:-20,z:139.6,yaw:0,hint:'Walk through the striped entrance to explore the fruit market.'},
- {id:52,name:'Sunset Beach',x:10,z:172,yaw:Math.PI,hint:'Drive onto the sand and park beside the pier. Walk to the boats and tap Ride.'},
+ {id:52,name:'Sunset Beach',x:10,z:172,yaw:Math.PI,hint:'Drive onto the sand and park beside the pier. Walk into the waves to swim, or board a boat from the pier.'},
  {id:53,name:'Boat pier',x:0,z:190,yaw:Math.PI,hint:'Stand beside a boat and tap Ride or press R. Dock returns you to the pier.'}
 ];
 export function coastLocation(x,z){
+ const port=shipPier(x,z);if(port)return port.place;
+ if(seaWater(x,z))return 60;
  if(z>179)return 53;
  if(z>164)return 52;
  if(z>121&&z<140&&x>-36&&x<-6)return 51;

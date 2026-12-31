@@ -48,17 +48,17 @@
       <h1 id="title">Campus<em>Live</em></h1>
       <div id="load"><p role="status" id="status">Preparing your campus…</p><progress id="meter" max="100" value="1"></progress></div>
       <form id="welcome" hidden>
-        <label for="nickname">Nickname <small>Visible to your room</small></label>
+        <label for="nickname">Nickname <small>Visible to other players</small></label>
         <div class="lobby-grid">
           <input id="nickname" required maxlength="28" placeholder="Enter a nickname" autocomplete="off" spellcheck="false">
-          <button class="primary" value="create"><svg viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg>Create room</button>
+          <button class="primary" value="public"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/></svg>Play public</button>
           <button id="join-room" value="join"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 20a7 7 0 0 1 14 0M16 5a4 4 0 0 1 0 7m2 2q4 1 4 6"/></svg>Join room</button>
         </div>
         <div class="lobby-grid modes">
-          <button value="public"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/></svg>Public</button>
+          <button value="create"><svg viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg>Create room</button>
           <button value="solo"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M17 7l-3 7-7 3 3-7z"/></svg>Explore solo</button>
         </div>
-        <p id="lobby-message" role="status">Join a room for live voice and text chat.</p>
+        <p id="lobby-message" role="status">Press Enter to join the public campus or choose another mode.</p>
       </form>
       <dialog id="join-panel"><form id="join-form"><h2>Join room</h2><input id="code" required pattern="[a-fA-F0-9]{12}" maxlength="12" placeholder="12-character room code" aria-label="Room code"><button class="primary">Join room</button><button type="button" id="cancel-room">Cancel</button></form></dialog><div id="resume" hidden>
         <select id="quality" aria-label="Graphics"><option value="auto">Adaptive graphics</option><option value="cinematic">Cinematic graphics</option></select><button id="start" class="primary">Resume walk <span>→</span></button>

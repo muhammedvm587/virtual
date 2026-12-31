@@ -46,18 +46,18 @@ export function swimmingCourse(scene,player,notify){
     pen.fillText(passed+1,64,68);texture.needsUpdate=true;
   }
   function choose(){
-    if(!player.swimming || running)return;
+    if(player.z>179 || !player.swimming || running)return;
     index=(index+1)%courses.length;controls();
   }
   function start(){
-    if(!player.swimming)return;
+    if(player.z>179 || !player.swimming)return;
     running=!running;passed=0;elapsed=0;
     if(running){target();notify('Swim through the numbered rings in order. Follow the gold arrow.',2700)}
     controls();
   }
   race.onclick=start;select.onclick=choose;
   function step(dt){
-    const swim=player.swimming;
+    const swim=player.z<179&&player.swimming;
     if(entered!==swim){
       entered=swim;panel.hidden=!swim;running=false;controls();
       document.getElementById('app').classList.toggle('swimming',swim);

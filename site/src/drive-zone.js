@@ -1,4 +1,4 @@
-import {coastLamps,beachGroves,beachSignPosts,sandLimit} from './coast-plan.js';
+import {ships,coastLamps,beachGroves,beachSignPosts,sandLimit} from './coast-plan.js';
 import {parking,serviceBays} from './roads.js';
 // The client and multiplayer server use the same ground plan. Coordinates
 // are metres in the game, with the main entrance at (0,0) facing -Z.
@@ -91,7 +91,7 @@ for(let i=0;i<17;i++){
 const coastalBlocks=[[-28.6,-11.4,127.4,138.6],
  ...[-24.1,-15.9].map(x=>[x-2,x+2,137.78,139.32]),
  ...[...coastLamps,[-45,77.1],[33,77.1],[75,77.1]].map(([x,z])=>[x-.1,x+.1,z-.1,z+.1])];
-const beachBlocks=[[-1.86,1.86,176.95,195],...beachSignPosts.map(x=>[x-.08,x+.08,174.92,175.08])];
+const beachBlocks=[...ships.map(v=>[v.dock-2.1,v.dock+2.1,176.95,237]),[-1.86,1.86,176.95,195],...beachSignPosts.map(x=>[x-.08,x+.08,174.92,175.08])];
 for(const {i,x,z,px,pz} of beachGroves){
   beachBlocks.push([x-.18,x+.18,z-.18,z+.18]);
   if(i%2===0)beachBlocks.push([px-1.7,px+1.7,pz-1.7,pz+1.7]);

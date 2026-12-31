@@ -1,10 +1,10 @@
 import {districtAt} from './districts.js';
 import {spots} from './quiz-spots.js';
 import {roomAt} from './relocation.js';
-import {boats,coastStops,coastLocation} from './coast-plan.js';
+import {ships,boats,coastStops,coastLocation} from './coast-plan.js';
 import {fleet,onRoad,inParking,gardenAt,gardens} from './roads.js';
 export const pickups=new Map(fleet.map((v,i)=>[i<6?[20,21,25,26,27,28][i]:i>=15?46+i-15:34+i-6,v]));
-for(const [i,v] of boats.entries())pickups.set(54+i,v);
+for(const [i,v] of boats.entries())pickups.set(v.place??54+i,v);
 // Entries 1–16 match the original Blender cameras.
 export const places = [
   ['Campus overview','The blue gate, college and west wing surround the open convocation ground.'],
@@ -43,8 +43,11 @@ export const places = [
   ['West parking','Cars and bikes are in row A. Buses and trucks are in row B. Take the centre lane to the main road.'],
   ...gardens.map(g=>[g.name,g.hint]),
   ...coastStops.map(g=>[g.name,g.hint]),
-  ...boats.map(v=>[v.label,'Press R or tap Ride to sail. Dock to return to the pier.']),
-  ['Coast loop','Follow the two-lane road to the beach or take the middle shortcut.']
+  ...boats.slice(0,2).map(v=>[v.label,'Press R or tap Ride to sail. Dock to return to the pier.']),
+  ['Coast loop','Follow the two-lane road to the beach or take the middle shortcut.'],
+  ...ships.map(v=>[(v.cruise?'Cruise ship':'Container ship')+' · '+v.label,
+    'Tap Ride or press R. Sail straight past the jetty before turning. Dock to return.']),
+  ['Sea swimming','Swim toward the beach or climb onto any jetty. Use Run to swim faster.']
 ];
 export const airborne = new Set([1,4,16]);
 export const goals = [9,11,12];
@@ -103,7 +106,7 @@ export class Visitor {
     this.resetInput();
     Object.assign(this,{x,z,floor,yaw,pitch,air:0,jumpTime:0,seated:null});
   }
-  get swimming(){return !!this.terrain.swimming?.(this.x,this.z)}
+  get swimming(){return (this.z<179||this.floor<-.95)&&!!this.terrain.swimming?.(this.x,this.z)}
   get eye(){return this.seated?.y ?? this.floor+1.67+this.air}
   look(dx,dy) {
     this.yaw-=dx*.0023;
@@ -134,7 +137,7 @@ export class Visitor {
     return true;
   }
   jump(){
-    if(!this.seated && !this.jumpTime && !this.terrain.inPond?.(this.x,this.z))this.jumpTime=.0001;
+    if(!this.seated && !this.swimming && !this.jumpTime && !this.terrain.inPond?.(this.x,this.z))this.jumpTime=.0001;
   }
   step(dt){
     if(this.seated)return false;

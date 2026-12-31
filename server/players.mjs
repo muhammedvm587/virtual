@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createQuiz } from './quiz.mjs';
-import {boats,seaFit} from '../site/src/coast-plan.js';
+import {boats,seaFit,seaBounds} from '../site/src/coast-plan.js';
 const allowed=(id,x,z)=>boats.some(v=>v.id===id)?seaFit(x,z,0,0):canDrive(x,z);
 import { allRides as fleet } from '../site/src/roads.js';
 import { canDrive } from '../site/src/drive-zone.js';
@@ -62,7 +62,7 @@ async function readUpdate(request) {
   if (!name || [...name].length > 28 || !outfits.has(outfit) || !poses.has(pose)) {
     return fail(400, 'Invalid name, outfit or pose.');
   }
-  if (!inside(x, -156, 156) || !inside(y, -8, 18) || !inside(z, -110, 270)
+  if (!inside(x, -seaBounds.half, seaBounds.half) || !inside(y, -8, 18) || !inside(z, -110, seaBounds.end)
       || !inside(speed, -40, 40) || !Number.isFinite(yaw)) {
     return fail(400, 'Invalid player position.');
   }
@@ -251,9 +251,9 @@ export function localPlayers(site,room="",cloud=null) {
     if(data.parkingVersion>=2)for(const v of data.vehicles||[])if(fleetState.has(v.id))Object.assign(fleetState.get(v.id),v);
     races.restore(data.winners);
   };
-  update.saved=()=>({parkingVersion:2,fleetAt,vehicles:[...fleetState.values()].map(({id,x,z,yaw})=>({id,x,z,yaw})),winners:races.saved()});
+  update.saved=()=>({parkingVersion:3,fleetAt,vehicles:[...fleetState.values()].map(({id,x,z,yaw})=>({id,x,z,yaw})),winners:races.saved()});
   update.view=()=>({players:Array.from(sessions.values(),s=>races.view(s.player)),vehicles:[...fleetState.values()]});
-  update.snapshot=()=>({parkingVersion:2,fleetAt,sessions:[...sessions],fleet:[...fleetState],race:races.snapshot()});
+  update.snapshot=()=>({parkingVersion:3,fleetAt,sessions:[...sessions],fleet:[...fleetState],race:races.snapshot()});
   update.resume=data=>{
     fleetAt=data.fleetAt||0;
     for(const [id,v] of data.fleet)if(data.parkingVersion>=2||v.owner)fleetState.set(id,v);

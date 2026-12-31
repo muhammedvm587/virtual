@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {boulevard,coastLamps,beachGroves,beachSignPosts} from './coast-plan.js';
+import {ships,seaBounds,boulevard,coastLamps,beachGroves,beachSignPosts} from './coast-plan.js';
 
 function sign(parent,text,x,y,z,w,angle=0,bg='#064551'){
  const c=document.createElement('canvas');c.width=768;c.height=128;
@@ -155,16 +155,28 @@ export function createCoast(scene,extras,seats){
  }
  sign(resort,'BOAT RIDES   ↑',0,4.7,177.8,5.8,Math.PI);
  for(const x of [-1.72,1.72])boxes.put(x,2.2,177.8,.14,4.4,.14,0x62361d);
- for(const x of [-81,81])for(let z=185;z<267;z+=9)boxes.put(x,.22,z,.48,.62,.48,0xff7434);
- for(let i=-8;i<=8;i++)boxes.put(i*10,.22,265,.48,.62,.48,0xff7434);
+ for(const v of ships){
+   const x=v.dock;
+   for(let i=0;i<3;i++)boxes.put(x,.04+i*.1,177.15+i*.29,4,.1,.29,0xcb9b73);
+   for(let i=0;i<117;i++)boxes.put(x,.295,177.98+i*.5,4,.13,.49,i%2?0xb68458:0x996542);
+   for(const side of [-1,1])for(let z=178;z<=236;z+=5){
+     boxes.put(x+side*1.91,.27,z,.18,1.88,.18,0x513e31);
+     boxes.put(x+side*1.91,1.24,z,.2,.09,.2,0xffeca7);
+   }
+   sign(resort,v.label.toUpperCase(),x,3.25,178,5.6,Math.PI);
+   for(const side of [-1,1])boxes.put(x+side*1.91,1.95,178,.16,2.9,.16,0x513e31);
+   boxes.put(x,.375,232,3.55,.025,3.6,0xe9b64e);
+ }
+ for(const x of [1-seaBounds.half,seaBounds.half-1])for(let z=184;z<seaBounds.end;z+=20)boxes.put(x,.5,z,1.4,1.65,1.4,0xff7434);
+ for(let x=-440;x<=440;x+=20)boxes.put(x,.5,seaBounds.end-1,1.4,1.65,1.4,0xff7434);
  boxes.finish();palms.finish(new T.SphereGeometry(1,7,4));shade.finish(new T.ConeGeometry(1,1,10));
  const uniforms={phase:{value:0},dark:{value:0}};
- const sea=new T.Mesh(new T.PlaneGeometry(610,335,135,96),new T.ShaderMaterial({
+ const sea=new T.Mesh(new T.PlaneGeometry(1720,1320,150,124),new T.ShaderMaterial({
    uniforms,side:T.DoubleSide,
    vertexShader:`uniform float phase;varying vec2 p;
      void main(){
        vec3 q=position;
-       p=vec2(q.x,167.5-q.y);
+       p=vec2(q.x,660.-q.y);
        q.z+=smoothstep(0.,9.,p.y)*(.075*sin(.84*p.y+phase)+.055*sin(.63*p.x+.3*p.y-phase));
        gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.);
      }`,
@@ -176,12 +188,12 @@ export function createCoast(scene,extras,seats){
        float foam=(1.-smoothstep(.5,4.,p.y))*(.3+.6*smoothstep(.4,.98,wave));
        float shine=pow(max(0.,sin(p.y*6.+swell*6.+phase)*cos(p.x*1.46+phase*.8)),12.);
        water=mix(water,vec3(.91,.98,.94),foam)+vec3(.47,.49,.42)*shine;
-       water=mix(water,vec3(.6,.77,.88),smoothstep(82.,235.,p.y));
+       water=mix(water,vec3(.6,.77,.88),smoothstep(120.,320.,1./gl_FragCoord.w));
        gl_FragColor=vec4(water*mix(1.,.075,dark),1.);
        #include <colorspace_fragment>
      }`
  }));
- sea.rotation.x=-Math.PI/2;sea.position.set(0,.003,346.5);resort.add(sea);
+ sea.rotation.x=-Math.PI/2;sea.position.set(0,.003,839);resort.add(sea);
  let last=0;
  return (time,z,night)=>{
    group.visible=z>5;
@@ -193,6 +205,7 @@ export function createCoast(scene,extras,seats){
 }
 
 export function boatBody(v){
+ if(v.ship)return oceanShip(v);
  const root=new T.Group(),trim=batch(root);
  const hull=new T.Shape();
  hull.moveTo(-1.02,-2.36);hull.lineTo(1.02,-2.36);hull.lineTo(1.02,.46);
@@ -217,3 +230,64 @@ export function boatBody(v){
  return root;
 }
 
+
+// The bow points along local +Z. One instanced batch carries the deck details.
+function oceanShip(v){
+ const root=new T.Group(),trim=batch(root);
+ const w=v.width/2,l=v.length/2,navy=0x102d40,white=0xf9f5e6;
+ const shape=new T.Shape();
+ shape.moveTo(-w*.78,-l);shape.lineTo(w*.78,-l);
+ shape.lineTo(w,-l+4);shape.lineTo(w,l*.53);
+ shape.quadraticCurveTo(w,l*.86,0,l);shape.quadraticCurveTo(-w,l*.86,-w,l*.53);
+ shape.lineTo(-w,-l+4);shape.closePath();
+ for(const [y,h,color,k] of [[-1.6,2.45,0xac3927,.985],[.85,4.65,v.paint,1],[5.5,.34,white,1],[5.84,.12,0xb88957,.975]]){
+   const g=new T.ExtrudeGeometry(shape,{depth:h,bevelEnabled:false,curveSegments:9});
+   g.rotateX(Math.PI/2);g.translate(0,h,0);
+   const shell=new T.Mesh(g,new T.MeshLambertMaterial({color}));
+   shell.position.y=y;shell.scale.set(k,1,k);root.add(shell);
+ }
+ const put=trim.put;
+ if(v.cruise){
+   for(let j=0;j<4;j++){
+     const y=7.08+2.29*j,b=w-1-j*.35,d=54-j*4;
+     put(0,y,-4,b*2,2.3,d,white);
+     put(0,y+1.07,-4,b*2+.7,.2,d+.8,white);
+     put(0,y+.15,d/2-3.96,b*1.8,1.16,.14,navy);
+     for(const side of [-1,1]){
+       for(let z=-d/2+1;z<d/2;z+=2)put(side*(b+.025),y+.14,z-4,.11,1.05,1.56,0x205570);
+       put(side*(b+.34),y-.43,-4,.11,.36,d,0x51a8b0);
+     }
+   }
+   for(const side of [-1,1]){
+     for(let z=-26;z<=19;z+=6)put(side*7.36,6.83,z,1.12,1.19,4.65,0xf97325);
+     for(let z=-31;z<21;z+=2)put(side*8,3.8,z,.085,.57,.72,white);
+   }
+   put(0,15.34,-14,7,.45,12,white);put(0,15.6,-14,6,.18,10,0x2abbd1);
+   put(0,16.1,10,13.4,1.85,5,white);put(0,16.3,12.55,12.7,.9,.2,navy);
+   put(0,17.19,10,14,.35,5.7,white);
+   for(const z of [-4,2]){
+     put(0,17.35,z,4.25,4.45,3.6,0xe68132);
+     put(0,19.65,z,4.35,.9,3.7,navy);
+   }
+   put(0,19.3,10,.18,4.2,.18,white);put(0,20.6,10,4,.16,.23,white);
+ }else{
+   const colors=[0xc64727,0x1d6b70,0xe1a62d,0x295174,0xb74348,0xede1c1];
+   for(let row=0;row<7;row++)for(let col=0;col<5;col++){
+     const x=(col-2)*2.48,z=-14+row*6.08;
+     const levels=2+(row+col+(v.id==='cargo1'?0:2))%3;
+     for(let j=0;j<levels;j++){
+       const y=7.08+j*2.36,color=colors[(j*5+row*3+col+(v.id==='cargo1'?0:1))%6];
+       put(x,y,z,2.39,2.28,5.95,color);
+       if(col===0||col===4)for(let n=-2.6;n<2.9;n+=.56)put(x+Math.sign(x)*1.2,y,z+n,.07,2.1,.075,color);
+     }
+   }
+   put(0,10.5,-23,10,9.2,7,white);
+   for(let y=8;y<15;y+=2)put(0,y,-26.55,8.8,.72,.13,navy);
+   put(0,15.5,-23,13,1.35,7.5,navy);put(0,16.4,-23,13.3,.46,7.9,white);
+   put(0,11,-28.5,3.6,10,2.9,v.paint);put(0,16,-28.5,3.8,1.4,3,navy);
+ }
+ trim.finish();
+ const wake=new T.Mesh(new T.PlaneGeometry(v.width*.87,18),new T.MeshBasicMaterial({color:0xc6fbff,transparent:true,depthWrite:false,opacity:0}));
+ wake.rotation.x=-Math.PI/2;wake.position.set(0,.15,-l-8);root.add(wake);root.userData.wake=wake;
+ return root;
+}

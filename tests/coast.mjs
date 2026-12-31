@@ -28,7 +28,7 @@ for(const v of fleet){
 }
 const terrain=new CampusCollision(null);
 assert.equal(terrain.floor(0,190),.36);
-for(const boat of boats){
+for(const boat of boats.filter(v=>!v.ship)){
  assert(validDrive(boat,{...boat,z:216},allRides,[]));
  assert(!validDrive(boat,{...boat,x:-boat.x},[boat],[]));
  assert(!seaFit(boat.x,179,boat.width,boat.length));
@@ -87,3 +87,39 @@ for(let i=0;i<390;i++)walkZ=terrain.move(0,walkZ,0,.1,terrain.floor(0,walkZ)).z;
 assert(Math.abs(walkZ-190)<.01,'walk to boats '+walkZ);
 assert(!validDrive(fleet[0],{...fleet[0],z:190},allRides,[]));
 console.log('Beach entry, walking to pier and shoreline protections passed');
+
+import {ships,berth,shipPier} from '../site/src/coast-plan.js';
+assert.equal(ships.length,3);
+for(const v of ships){
+ const b=berth(v);
+ assert.equal(shipPier(b.x,b.z),v);
+ assert.equal(terrain.floor(b.x,b.z),.36);
+ assert(validDrive(v,{...v,z:960},allRides,[]),v.id);
+ assert(!validDrive(v,{...v,x:v.dock},allRides,[]));
+ assert(!validDrive(v,{...v,z:1078},allRides,[]));
+ assert(!seaFit(451,680,1,1));
+ assert(seaFit(401,975,v.width,v.length));
+}
+console.log('Cruise and cargo routes, jetties and enlarged sea passed');
+
+import {registerHooks} from 'node:module';
+registerHooks({resolve(id,ctx,next){
+ if(id==='three')return {url:new URL('../site/vendor/three.module.js',import.meta.url).href,shortCircuit:true};
+ return next(id,ctx);
+}});
+const {Visitor,places,pickups}=await import('../site/src/tour.js');
+assert.equal(places[55][0],'Coast loop');
+for(const ship of ships)assert.equal(pickups.get(ship.place).id,ship.id);
+const swimmer=new Visitor(terrain,[]);
+swimmer.spawn(15,175,0,Math.PI,0);
+swimmer.keys.add('KeyW');
+for(let i=0;i<90;i++)swimmer.step(.05);
+assert(swimmer.swimming && swimmer.z>187 && swimmer.eye>.25);
+swimmer.yaw=0;
+for(let i=0;i<120;i++)swimmer.step(.05);
+assert(!swimmer.swimming && swimmer.z<179);
+assert(terrain.move(0,195,0,-1,-1.25).z<194.7);
+assert(terrain.move(0,194,0,1,.36).z>194.7);
+assert(terrain.swimming(400,1070));
+assert(!validDrive(boats[0],{...boats[0],z:211},allRides,[{x:-3.45,y:-1.25,z:205,pose:'swim'}]));
+console.log('Swim out and back, jetty climbing and swimmer collision passed');

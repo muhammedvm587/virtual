@@ -1,5 +1,5 @@
 // Corner map: a top view of the loaded campus, with live position markers.
-import {boulevard} from './coast-plan.js';
+import {ships,seaBounds,boulevard} from './coast-plan.js';
 import {spots} from './quiz-spots.js';
 // Three.js X runs right on the map and -Z (into campus) runs up.
 export const mapArea={west:-94,east:94,north:-112,south:63};
@@ -17,6 +17,20 @@ export function createMinimap(canvas,background){
     const key=(me.floor>=3.9?'1':'0')+[me,...others,...fleet].map(p=>[p.x.toFixed(1),p.z.toFixed(1),(p.yaw||0).toFixed(1)]).join();
     if(key===last)return;
     last=key;
+    if(me.z>196){
+      const unit=300/(2*seaBounds.half),sx=x=>165+x*unit,sz=z=>62+(z-179)*unit;
+      ctx.save();ctx.fillStyle='#073748';ctx.fillRect(0,0,w,h);
+      ctx.fillStyle='#11657a';ctx.fillRect(15,62,300,300);
+      ctx.fillStyle='#efd299';ctx.fillRect(15,54,300,8);
+      ctx.font='bold 19px Arial';ctx.textAlign='center';ctx.fillText('↑  SUNSET BEACH',165,36);
+      for(const v of ships)ctx.fillRect(sx(v.dock)-1,62,3,19);
+      for(const p of [...others,...fleet])if(p.z>179){
+        ctx.fillStyle=p.ship?'#fff':'#61e6e0';ctx.fillRect(sx(p.x)-3,sz(p.z)-3,6,6);
+      }
+      ctx.fillStyle='#fff';ctx.fillText('OPEN SEA',165,407);
+      ctx.translate(sx(me.x),sz(me.z));ctx.rotate(-me.yaw);ctx.fillStyle='#ffb443';
+      ctx.beginPath();ctx.moveTo(0,-11);ctx.lineTo(8,9);ctx.lineTo(0,5);ctx.lineTo(-8,9);ctx.closePath();ctx.fill();ctx.restore();return;
+    }
     if(me.z>54){
       ctx.save();ctx.translate(165,110);
       ctx.fillStyle='#467c59';ctx.fillRect(-165,-110,330,450);
@@ -28,6 +42,7 @@ export function createMinimap(canvas,background){
       ctx.closePath();ctx.moveTo(18,54);ctx.lineTo(18,152);ctx.stroke();
       ctx.strokeStyle='#ffd98f';ctx.lineWidth=2;ctx.stroke();
       ctx.fillStyle='#ffce7f';ctx.fillRect(-3,178,6,18);
+      for(const v of ships)ctx.fillRect(v.dock-2,178,4,58);
       ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='bold 18px Arial';
       ctx.fillText('↑  Campus',0,22);ctx.fillText('Market',-43,132);
       ctx.fillText('Beach',-63,201);ctx.fillText('Pier',36,202);
