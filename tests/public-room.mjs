@@ -56,6 +56,22 @@ async function send(i,extra={},status=200){
 const group=Array.from({length:100},(_,i)=>i);
 try{
  await Promise.all(group.map(i=>send(i)));
+ if(!real){
+   const pilot={pose:'ride',vehicle:'liner',x:-78,z:232,y:.04,yaw:Math.PI,speed:0};
+   await send(0,pilot);
+   const guests=group.slice(1);
+   await Promise.all(guests.map(i=>{
+     const dx=(i%5-2)*.8,dz=Math.floor(i/5)*2-24;
+     return send(i,{pose:'walk',deck:[dx,dz,0],x:-78+dx,z:232+dz,y:6.02});
+   }));
+   const cruise=await send(0,{...pilot,z:350,speed:10});
+   assert.equal(cruise.moves.filter(row=>row[8]?.length===3).length,99);
+   assert.equal(cruise.vehicles.find(v=>v.id==='liner').z,350);
+   const joined=await send(1,{pose:'walk',deck:[1,5,0],x:-77,z:355,y:6.02});
+   assert.equal(joined.moves.filter(row=>row[6]==='liner').length,1);
+   await send(0);
+   console.log('One pilot and 99 deck passengers synchronized in public packets');
+ }
  const full=await send(100,{},503);
  assert.match(full.error,/full/);
  const turns=real?5:24;

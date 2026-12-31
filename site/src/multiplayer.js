@@ -1,3 +1,4 @@
+import {deckPose,followDeck} from './deck.js';
 import * as T from 'three';
 import {createPerson,posePerson,poseTea,remoteCrowd} from './people.js';
 
@@ -28,9 +29,9 @@ export function multiplayer(scene,rides,player,labels,notify,markDirty){
       members=traffic=undefined;throw Error('Refresh roster');
     }
     members=data.members;traffic=data.traffic;data.vehicles=latestFleet;
-    data.players=data.moves.map(([x,y,z,yaw,speed,pose,vehicle,tea],i)=>{
+    data.players=data.moves.map(([x,y,z,yaw,speed,pose,vehicle,tea,deck],i)=>{
       const [id,name,outfit]=identities[i];
-      return {id,name,outfit,x,y,z,yaw,speed,pose,vehicle,chaya:!!tea,sipping:tea===2};
+      return {id,name,outfit,x,y,z,yaw,speed,pose,vehicle,deck,chaya:!!tea,sipping:tea===2};
     });
     return data;
   }
@@ -54,7 +55,8 @@ export function multiplayer(scene,rides,player,labels,notify,markDirty){
     if(v)return {x:v.x,z:v.z,y:.04,yaw:v.yaw,speed:v.speed,pose:'ride',vehicle:v.id};
     if(overhead && lastGround)return {...lastGround,speed:0,pose:'stand',vehicle:null};
     const {x,z,floor,yaw,speed,seated,air,swimming}=player;
-    lastGround={x,z,y:seated?seated.y-1.19:floor+air,yaw:seated?.yaw??yaw,speed,chaya:!!player.chaya,sipping:!!player.sipping,
+    const deck=player.deck;
+    lastGround={deck:deck?[deck.x,deck.z,yaw-deck.heading-Math.PI]:undefined,x,z,y:seated?seated.y-1.19:floor+air,yaw:seated?.yaw??yaw,speed,chaya:!!player.chaya,sipping:!!player.sipping,
       pose:swimming?'swim':seated?'sit':air?'jump':speed?'walk':'stand',vehicle:null};
     return lastGround;
   }
@@ -209,6 +211,8 @@ export function multiplayer(scene,rides,player,labels,notify,markDirty){
     const dt=Math.min(.3,Math.max(.001,(time-lastTick)/1000));lastTick=time;
     let changed=!!(!parked && vehicles.length && rides.sync(vehicles,id,dt));
     const a=1-Math.exp(-dt*(guests.size>24?8:13));
+    if(followDeck(player))changed=true;
+    const liner=rides.vehicles.find(v=>v.cruise);
     if(nextDetail<=time){
       nextDetail=time+360;
       const rank=g=>Math.hypot(player.x-g.x,player.z-g.z)-(g.body?1.5:0)-(g.state.sipping?2:0);
@@ -228,12 +232,20 @@ export function multiplayer(scene,rides,player,labels,notify,markDirty){
       const v=!racing && p.vehicle && rides.vehicles.find(o=>o.id===p.vehicle);
       if(v){
         if(g.body)g.body.visible=false;g.tag.visible=true;
-        g.tag.position.set(v.x,v.heavy?v.height+.52:2.12,v.z);continue;
+        g.tag.position.set(v.x,v.cruise?21:v.heavy?v.height+.52:2.12,v.z);continue;
       }
-      const diff=Math.hypot(g.x-p.x,g.y-p.y,g.z-p.z)+Math.abs(shortest(p.yaw-g.yaw));
+      if(p.deck && liner){
+        // Interpolate in ship space so a vessel turn never slides feet across the deck.
+        const q=g.local??=[...p.deck];
+        q[0]=mix(q[0],p.deck[0],a);q[1]=mix(q[1],p.deck[1],a);
+        q[2]+=shortest(p.deck[2]-q[2])*a;
+        Object.assign(g,deckPose(liner,...q));
+        if(p.speed||liner.speed)changed=true;
+      }else g.local=null;
+      const diff=g.local?0:Math.hypot(g.x-p.x,g.y-p.y,g.z-p.z)+Math.abs(shortest(p.yaw-g.yaw));
       const blend=diff<.002?1:a;
-      g.x=mix(g.x,p.x,blend);g.z=mix(g.z,p.z,blend);g.y=mix(g.y,p.y,blend);
-      g.yaw+=shortest(p.yaw-g.yaw)*blend;
+      if(!g.local){g.x=mix(g.x,p.x,blend);g.z=mix(g.z,p.z,blend);g.y=mix(g.y,p.y,blend);
+      g.yaw+=shortest(p.yaw-g.yaw)*blend;}
       if(racing){
         if(g.body)g.body.visible=false;g.tag.visible=!overhead;
         rides.raceGuest({...p,x:g.x,z:g.z,yaw:g.yaw});
@@ -268,7 +280,7 @@ export function multiplayer(scene,rides,player,labels,notify,markDirty){
     if(!ownTag)return;
     const v=rides.active;
     ownTag.visible=!!(actor?.visible || v);
-    if(v)ownTag.position.set(v.x,v.heavy?v.height+.52:2.13,v.z);
+    if(v)ownTag.position.set(v.x,v.cruise?21:v.heavy?v.height+.52:2.13,v.z);
     else if(actor?.visible)ownTag.position.copy(actor.position).y+=player.seated?1.45:1.9;
   }
   window.addEventListener('pagehide',()=>{

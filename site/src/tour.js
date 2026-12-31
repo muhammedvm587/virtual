@@ -1,3 +1,4 @@
+import {walkDeck} from './deck.js';
 import {districtAt} from './districts.js';
 import {spots} from './quiz-spots.js';
 import {roomAt} from './relocation.js';
@@ -46,7 +47,7 @@ export const places = [
   ...boats.slice(0,2).map(v=>[v.label,'Press R or tap Ride to sail. Dock to return to the pier.']),
   ['Coast loop','Follow the two-lane road to the beach or take the middle shortcut.'],
   ...ships.map(v=>[(v.cruise?'Cruise ship':'Container ship')+' · '+v.label,
-    'Tap Ride or press R. Sail straight past the jetty before turning. Dock to return.']),
+    v.cruise?'Walk through the lounge to the bow. R pilots a free ship. E returns to the jetty.':'Tap Ride or press R. Sail straight past the jetty before turning. Dock to return.']),
   ['Sea swimming','Swim toward the beach or climb onto any jetty. Use Run to swim faster.']
 ];
 export const airborne = new Set([1,4,16]);
@@ -103,6 +104,7 @@ export class Visitor {
     this.stick.x=this.stick.z=0;
   }
   spawn(x,z,floor,yaw,pitch) {
+    this.deck=null;
     this.resetInput();
     Object.assign(this,{x,z,floor,yaw,pitch,air:0,jumpTime:0,seated:null});
   }
@@ -113,7 +115,7 @@ export class Visitor {
     this.pitch=Math.max(-1.36,Math.min(1.36,this.pitch-dy*.0023));
   }
   candidate(){
-    if(this.seated || this.jumpTime || this.swimming)return null;
+    if(this.deck || this.seated || this.jumpTime || this.swimming)return null;
     let best=null,dist=1.98;
     for(const seat of this.seats){
       if(Math.abs(seat.y-this.eye)>1.12) continue;
@@ -137,11 +139,12 @@ export class Visitor {
     return true;
   }
   jump(){
-    if(!this.seated && !this.swimming && !this.jumpTime && !this.terrain.inPond?.(this.x,this.z))this.jumpTime=.0001;
+    if(!this.deck && !this.seated && !this.swimming && !this.jumpTime && !this.terrain.inPond?.(this.x,this.z))this.jumpTime=.0001;
   }
   step(dt){
     if(this.seated)return false;
     const {right:a,forward:f}=movement(this.keys,this.stick);
+    if(this.deck)return walkDeck(this,dt,a,f);
     const length=Math.hypot(a,f);
     const moving=!!(length || this.jumpTime || this.speed);
     const fast=this.run || this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');

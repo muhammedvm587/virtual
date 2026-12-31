@@ -80,7 +80,7 @@ function packet(players,vehicles){
  const roster=players.map(p=>[p.id,p.name,p.outfit]);
  const members=signature(roster),traffic=signature(vehicles);
  const moves=players.map(p=>[rounded(p.x),rounded(p.y),rounded(p.z),Math.round(p.yaw*1000)/1000,
-   rounded(p.speed),p.pose,p.vehicle,p.sipping?2:p.chaya?1:0]);
+   rounded(p.speed),p.pose,p.vehicle,p.sipping?2:p.chaya?1:0,...(p.deck?[p.deck]:[])]);
  return (data,known)=>Response.json({...data,members,traffic,moves,
    roster:members===known.members?undefined:roster,
    vehicles:traffic===known.traffic?undefined:vehicles},

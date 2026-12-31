@@ -1,3 +1,4 @@
+import {aboard} from './deck.js';
 import {createCoast} from './coast.js';
 import {coastStops} from './coast-plan.js';
 import {addGardens} from './gardens.js';
@@ -511,6 +512,9 @@ export async function createWorld(canvas,progress,notify){
     const source=cameras.get(id);
     network.setOverview(airborne.has(id));
     cover=false;overview=airborne.has(id)?id:0;camera=id===16?plan:eye;
+    if(id===57){
+      aboard(player,rides.vehicles.find(v=>v.cruise));resize();return;
+    }
     if(custom[id]){
       const parked=pickups.has(id)?rides.pickup(pickups.get(id).id):null;
       const {x,z,yaw,pitch,floor}=parked || custom[id];
@@ -558,7 +562,7 @@ export async function createWorld(canvas,progress,notify){
         const cam=rides.camera(yaw);
         eye.position.set(cam.x,cam.y,cam.z);
         eye.rotation.set(pitch+cam.pitch,cam.yaw,0,'YXZ');
-      }else if(third && !overview){
+      }else if(third && !overview && !player.deck){
         const s=Math.sin(yaw),c=Math.cos(yaw);
         const limit=terrain.cameraRange(x,z,player.eye,s,c);
         // Pull in immediately at a wall, ease back out past a column.

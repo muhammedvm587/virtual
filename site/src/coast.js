@@ -1,3 +1,4 @@
+import {loungeRows} from './deck.js';
 import * as T from 'three';
 import {ships,seaBounds,boulevard,coastLamps,beachGroves,beachSignPosts} from './coast-plan.js';
 
@@ -248,7 +249,40 @@ function oceanShip(v){
  }
  const put=trim.put;
  if(v.cruise){
-   for(let j=0;j<4;j++){
+   // Passenger lounge with an open promenade at each end.
+   const teak=0xad7145,velvet=0x137777,gold=0xe6b86d;
+   put(0,5.965,-4,13.96,.04,54,0xe1b982);
+   put(0,5.99,-4,3.6,.02,53.8,0x246475);
+   put(0,8.22,-4,14.4,.16,54,0xfff1d6);
+   for(const side of [-1,1]){
+     put(side*1.72,6.004,-4,.065,.015,53.8,gold);
+     put(side*6.94,6.36,-4,.16,.8,54,white);
+     put(side*6.94,8.02,-4,.16,.28,54,white);
+     for(let z=-31;z<=23;z+=3)put(side*6.94,7.1,z,.18,2.2,.16,teak);
+     for(const z of [-31,23])put(side*4.55,7.1,z,4.9,2.2,.18,white);
+     for(const z of loungeRows){
+       const x=side*4.4;
+       for(const f of [-1,1]){
+         put(x,6.25,z+f*1.47,2.65,.52,.95,velvet);
+         put(x,6.55,z+f*1.86,2.65,1.06,.21,velvet);
+         put(x,6.57,z+f*1.69,2.48,.38,.15,0x68b3a6);
+       }
+       put(x,6.34,z,.18,.68,.18,navy);put(x,6.72,z,2.3,.1,1.05,teak);
+       put(x,6.9,z,.22,.28,.22,gold);
+     }
+   }
+   for(let z=-28;z<23;z+=4)put(0,8.105,z,1.75,.08,.64,0xfff1be);
+   for(const [z,end,b] of [[23,30.8,5.3],[-31,-35,6.5]]){
+     const len=Math.abs(end-z);
+     for(const side of [-1,1]){
+       put(side*b,6.53,(z+end)/2,.09,.98,len,white);
+       put(side*b,7.06,(z+end)/2,.16,.1,len,teak);
+     }
+     for(let x=-b;x<=b;x+=1)put(x,6.5,end,.07,1.05,.07,white);
+     put(0,7.06,end,b*2,.1,.13,teak);
+   }
+   sign(root,'MALABAR STAR',-4.55,7.32,-30.88,3.9,0);
+   for(let j=1;j<4;j++){
      const y=7.08+2.29*j,b=w-1-j*.35,d=54-j*4;
      put(0,y,-4,b*2,2.3,d,white);
      put(0,y+1.07,-4,b*2+.7,.2,d+.8,white);
@@ -259,7 +293,7 @@ function oceanShip(v){
      }
    }
    for(const side of [-1,1]){
-     for(let z=-26;z<=19;z+=6)put(side*7.36,6.83,z,1.12,1.19,4.65,0xf97325);
+     for(let z=-26;z<=19;z+=6)put(side*7.36,9.12,z,1.12,1.19,4.65,0xf97325);
      for(let z=-31;z<21;z+=2)put(side*8,3.8,z,.085,.57,.72,white);
    }
    put(0,15.34,-14,7,.45,12,white);put(0,15.6,-14,6,.18,10,0x2abbd1);

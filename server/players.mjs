@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createQuiz } from './quiz.mjs';
+import {deckOpen} from '../site/src/deck.js';
 import {boats,seaFit,seaBounds} from '../site/src/coast-plan.js';
 const allowed=(id,x,z)=>boats.some(v=>v.id===id)?seaFit(x,z,0,0):canDrive(x,z);
 import { allRides as fleet } from '../site/src/roads.js';
@@ -70,8 +71,12 @@ async function readUpdate(request) {
       (vehicle === null ? pose === 'ride' : pose !== 'ride' || !vehicleIds.has(vehicle) || !allowed(vehicle,x, z))) {
     return fail(400, 'Invalid ride.');
   }
+  const deck=data.deck;
+  if(deck!=null && (vehicle!==null||!['stand','walk'].includes(pose)||!Array.isArray(deck)||
+     deck.length!==3||!deckOpen(deck[0],deck[1])||!Number.isFinite(deck[2])||Math.abs(y-6.02)>.01))
+    return fail(400,'Invalid passenger position.');
   const chaya = data.chaya === true && !vehicle && pose !== 'swim';
-  return { token, parked, raceAction, wire:data.wire, voice:data.voice,quizAction:data.quizAction, quizKey:data.quizKey, state: { name, outfit, x, y, z, yaw: heading(yaw), speed, pose, vehicle,
+  return { token, parked, raceAction, wire:data.wire, voice:data.voice,quizAction:data.quizAction, quizKey:data.quizKey, state: { name, outfit, x, y, z, deck, yaw: heading(yaw), speed, pose, vehicle,
     chaya, sipping: chaya && data.sipping === true } };
 }
 

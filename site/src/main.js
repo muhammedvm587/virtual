@@ -1,3 +1,4 @@
+import {berth,ships} from './coast-plan.js';
 import * as T from 'three';
 import { createWorld } from './world.js';
 import { createPerson } from './people.js';
@@ -154,7 +155,9 @@ async function ride(){
   if(boarding || races.competing)return;
   if(world.rides.active){leaveRide();return}
   if(player.seated || player.air)return;
-  const v=world.rides.near(player.x,player.z);
+  const v=player.deck?.v||world.rides.near(player.x,player.z);
+  if(v?.cruise&&!player.deck){travel(57);return}
+  if(v?.cruise&&v.occupied){notify('Another player is piloting Malabar Star.');return}
   if(!v){notify('Choose a free vehicle in Places, then move close to it.');return}
   if(!quiz.canRide(v.id)){notify('Unlock '+v.label+' in the coin shop first.');return}
   boarding=true;
@@ -296,8 +299,8 @@ function destinations(){
     b.classList.toggle('done',received.has(id));
     const pick=pickups.get(id);
     const busy=pick && world.rides.vehicles.find(v=>v.id===pick.id)?.occupied;
-    b.append(n,label+(airborne.has(id)?' ↗':'')+(busy?' · In use':''));
-    if(busy)b.disabled=true;
+    b.append(n,label+(airborne.has(id)?' ↗':'')+(busy?(pick.cruise?' · Join voyage':' · In use'):''));
+    if(busy&&!pick.cruise)b.disabled=true;
     b.onclick=()=>travel(id);
     grid.append(b);
   });
@@ -320,7 +323,7 @@ function advance(){
   if(!races.competing)world.swim.step(dt);
 }
 function teaAction(){
-  if(world.rides.active || world.overview || races.competing || player.swimming || player.sipping)return;
+  if(player.deck || world.rides.active || world.overview || races.competing || player.swimming || player.sipping)return;
   if(!player.chaya){
     if(!atCounter(player))return;
     player.chaya=true;
@@ -349,22 +352,23 @@ function tick(){
   speedometer(world.rides.active);
   if(changing && !world.overview){
     if(anchor && Math.hypot(anchor.x-player.x,anchor.z-player.z)>1.55)anchor=null;
-    if(!anchor && !world.rides.active && !races.competing)arrive(locate(player.x,player.floor,player.z));
+    if(!anchor && !player.deck && !world.rides.active && !races.competing)arrive(locate(player.x,player.floor,player.z));
     const seated=!!player.seated;
-    update(get('sit'),seated?'Stand':'Sit');
+    update(get('sit'),player.deck?'Leave ship':seated?'Stand':'Sit');
     if(get('run').getAttribute('aria-pressed')!==String(player.run))get('run').setAttribute('aria-pressed',player.run);
     setHidden(get('seat-hint'),!seated && (world.rides.active || !player.candidate()));
     update(get('seat-hint'),seated?'E   Stand':'E   Sit');
   }
-  const vehicle=world.rides.active || world.rides.near(player.x,player.z);
+  const vehicle=world.rides.active || player.deck?.v || world.rides.near(player.x,player.z);
+  app.classList.toggle('passenger',!!player.deck);
   if(world.rides.active || player.swimming || races.competing)player.chaya=false;
   setHidden(tea,world.overview || races.competing || world.rides.active || player.swimming || (!player.chaya && !atCounter(player)));
   if(!tea.hidden){
     tea.disabled=!!player.sipping;
     update(tea,player.sipping?'Drinking…':player.chaya?(touch?'Drink':'Q   Drink chaya'):(touch?'Get chaya':'E   Get chaya'));
   }
-  setHidden(get('ride'),races.competing || !vehicle || !!world.overview);
-  if(vehicle)update(get('ride'),(touch?'':'R   ')+(world.rides.active?(vehicle.boat?'Dock':'Park'):'Ride '+vehicle.label));
+  setHidden(get('ride'),races.competing || !vehicle || !!world.overview || !!(player.deck&&vehicle.occupied));
+  if(vehicle)update(get('ride'),(touch?'':'R   ')+(world.rides.active?(vehicle.boat?'Dock':'Park'):player.deck?'Pilot ship':vehicle.cruise?'Board ship':'Ride '+vehicle.label));
   const onStage=area===19;
   setHidden(get('stage'),races.competing || world.overview || (!onStage && area!==7));
   update(get('stage'),(touch?'':'X   ')+(onStage?'Audience':'On stage'));
@@ -399,6 +403,12 @@ function action(code){
   if(code==='KeyT'){chat.open();return}
   if(code==='KeyN'){lighting();return}
   if(code==='KeyH'){automatic();return}
+  if(player.deck&&code==='KeyE'){
+    const p=berth(ships[0]);
+    player.spawn(p.x,p.z,p.floor,p.yaw,p.pitch);changing=true;anchor=null;
+    notify('Back at the cruise jetty.');return;
+  }
+  if(player.deck&&['KeyV','KeyG','Space'].includes(code))return;
   if(code==='KeyG'){races.open();return}
   if(races.competing && !['KeyV','Escape','KeyM'].includes(code))return;
   if(code==='KeyX' && (area===7 || area===19)){travel(area===19?7:19);return}

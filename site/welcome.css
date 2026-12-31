@@ -108,3 +108,7 @@
  #outfits #portrait{height:clamp(114px,48dvh,200px)}
  #outfits #enter{min-height:44px}
 }
+
+#app.passenger #jump,#app.passenger #view{display:none}
+#app.touch.passenger #sit{width:auto;padding:0 12px}
+#app.touch.passenger #actions #ride{position:static;transform:none}
