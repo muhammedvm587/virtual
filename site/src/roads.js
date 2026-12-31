@@ -116,3 +116,8 @@ export const serviceBays=[
   ['Generator_lorry001',-56,45.6,3.6,2.1],
   ['Green_van',-21.5,39,2.4,4.5]
 ];
+
+// Link the open verges between the loop, parking, gardens and pond paths.
+export function footLink(x,z){
+  return z>=9.24&&z<=49&&x>=-73&&x<=71;
+}

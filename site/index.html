@@ -138,6 +138,10 @@
         <button class="primary" id="land" hidden>Walk from the entrance</button>
       </div>
       <div id="touch">
+        <div id="steering" role="group" aria-label="Steering">
+          <button id="turn-left" aria-label="Steer left">‹</button>
+          <button id="turn-right" aria-label="Steer right">›</button>
+        </div>
         <div id="pedals"><button id="brake" aria-label="Brake and reverse">Brake</button><button id="gas" aria-label="Accelerate">Go</button></div>
         <div id="stick" aria-label="Drag to walk"><div></div></div>
         <div id="buttons">
@@ -188,7 +192,7 @@
         <form method="dialog"><button class="close" aria-label="Go back">×</button></form>
       </div>
       <div class="wardrobe">
-        <div class="portrait"><canvas id="portrait" width="392" height="580" aria-label="Outfit preview"></canvas></div>
+        <div class="portrait"><span id="preview-note" role="status">Loading preview…</span><canvas id="portrait" width="392" height="580" aria-label="Outfit preview"></canvas></div>
         <div id="styles">
           <button data-outfit="student">Student<small>Uniform &amp; ID card</small></button>
           <button data-outfit="visitor">Visitor<small>Everyday clothes</small></button>
@@ -226,7 +230,7 @@
         <div><dt>Stage sound / pause walk</dt><dd><kbd>F</kbd><kbd>Esc</kbd></dd></div>
       </dl>
       <p>Move the mouse to look around. If you can see the cursor, click and drag. Press Esc to release the mouse.</p>
-      <p>On a phone, drag the left joystick and swipe the scene to look. Tap Run to toggle speed. Tap the camera to see your outfit.</p>
+      <p>On a phone, drag the left joystick and swipe the scene to look. Tap Run to toggle speed. Tap the camera to see your outfit. When riding, hold the arrows to steer and Go to accelerate. Brake stops you. Keep holding to reverse.</p>
       <p>Find the library, computer lab and auditorium. You can walk there or pick them in Places.</p>
       <p>Names with green dots are other players. Gold dots mark campus characters. Open chat to see who is online.</p>
       <p>Auto follows Kerala time. Dawn and sunset change the sky and the lamps switch on at 6:30 PM. Tap the sun or moon to override it, then tap Auto or press H to follow the clock again.</p>

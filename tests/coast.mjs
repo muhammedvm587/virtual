@@ -59,3 +59,10 @@ for(const v of fleet){
  }
 }
 console.log('Parking to college, including the moving visitor routes, passed');
+
+assert.equal(visitors(0).length,0);
+for(let z=62;z<157;z+=.5)assert(canDrive(-5,z,2.09,4.24),'coast grass '+z);
+assert(canDrive(-20,143,2.09,4.24));
+assert(!canDrive(-20,138,2.09,4.24));
+assert(!canDrive(0,22,2,4));
+assert(!canDrive(33,21,2,4));

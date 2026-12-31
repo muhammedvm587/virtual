@@ -1,4 +1,4 @@
-import {coastRoad} from './coast-plan.js';
+import {coastLamps} from './coast-plan.js';
 import {parking,serviceBays} from './roads.js';
 // The client and multiplayer server use the same ground plan. Coordinates
 // are metres in the game, with the main entrance at (0,0) facing -Z.
@@ -87,18 +87,27 @@ for(let i=0;i<17;i++){
   if(i%2===0)obstacles.push([x-.28,x+.28,-89.08-shift,-88.52-shift]);
 }
 
+// Solid features on the coast. Leave the grass and market approaches open.
+const coastalBlocks=[[-28.6,-11.4,127.4,138.6],
+ ...[-24.1,-15.9].map(x=>[x-2,x+2,137.78,139.32]),
+ ...[...coastLamps,[-45,77.1],[33,77.1],[75,77.1]].map(([x,z])=>[x-.1,x+.1,z-.1,z+.1])];
 export function canDrive(x,z,w=0,d=0){
   if(!Number.isFinite(x)||!Number.isFinite(z)||!Number.isFinite(w)||!Number.isFinite(d)||w<0||d<0)return false;
   const a=w/2+.05,b=d/2+.05;
   const left=x-a,right=x+a,far=z-b,near=z+b;
-  // Combine apron and asphalt at both ends before testing the footprint.
-  if(left>=parking.left && right<=parking.right && far>=2.6 && (near<=parking.back || (left>=-51 && right<=-41 && near<=73))){
-    if(serviceBays.some(([,u,v,width,depth])=>Math.abs(x-u)<a+width/2&&Math.abs(z-v)<b+depth/2))return false;
-    return !(Math.abs(Math.abs(x+33)-2.35)<a+.07&&Math.abs(z-46.7)<b+.07);
-  }
-  if(near>=54){
-    for(const px of [left,x,right])for(const pz of [far,z,near])
-      if(!onRoad(px,pz)&&!coastRoad(px,pz))return false;
+  // Use one continuous footprint across the lot, both road edges and the coast.
+  if(far>=2.6 && near>=9.25){
+    if(near>164 || left < -154 || right>154)return false;
+    if(far<49){
+      if(serviceBays.some(([,u,v,width,depth])=>Math.abs(x-u)<a+width/2&&Math.abs(z-v)<b+depth/2))return false;
+      if(Math.abs(Math.abs(x+33)-2.35)<a+.07&&Math.abs(z-46.7)<b+.07)return false;
+      for(const px of [left,x,right])for(const pz of [far,z,Math.min(near,48.99)]){
+        if(pz>=49 || (px>=parking.left&&px<=parking.right) || onRoad(px,pz))continue;
+        return false;
+      }
+    }
+    if(near>=75)for(const [l,r,f,n] of coastalBlocks)
+      if(left<r&&right>l&&near>f&&far<n)return false;
     return true;
   }
   // Allow long vehicles to span the road and gate apron together.

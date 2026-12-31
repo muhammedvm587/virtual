@@ -83,3 +83,28 @@
 #app.touch #stick{width:clamp(108px,29dvh,138px);height:clamp(108px,29dvh,138px);left:max(18px,env(safe-area-inset-left));bottom:max(16px,env(safe-area-inset-bottom))}
 #app.touch #buttons button{min-height:48px;min-width:52px}
 #app.touch #in-play *{backdrop-filter:none;-webkit-backdrop-filter:none}
+
+/* Keep progress visible even while the normal disabled buttons are hidden. */
+#outfits #enter:disabled{display:flex;justify-content:center;gap:8px}
+#outfits .portrait{position:relative}
+#preview-note{position:absolute;padding:10px;text-align:center;font-size:14px;line-height:1.5}
+#steering,#app.touch.riding #stick{display:none}
+#app.touch.riding #steering{position:absolute;display:flex;gap:8px;bottom:max(12px,env(safe-area-inset-bottom));left:max(12px,env(safe-area-inset-left))}
+#steering button,#app.touch.riding #pedals button{width:clamp(56px,10vw,84px);height:clamp(56px,17dvh,76px);border-radius:20px}
+#steering button{font:600 48px/1 Arial;color:white;border:1px solid #fff6;background:#103b48df;user-select:none;-webkit-touch-callout:none}
+#steering button.pressed{background:#ffcf78;color:#082c37}
+#app.touch.riding #speedometer{bottom:calc(max(12px,env(safe-area-inset-bottom)) + clamp(56px,17dvh,76px) + 8px);width:clamp(138px,21vw,176px)}
+#app.touch.riding #actions{bottom:max(16px,env(safe-area-inset-bottom))}
+#app.touch.riding #actions button:not(#ride){display:none}
+@media(max-width:440px){
+ #app.touch.riding #actions{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 94px);left:max(12px,env(safe-area-inset-left));transform:none}
+}
+@media(max-height:440px){
+ #outfits{padding:10px 14px;max-height:97dvh;overflow:auto}
+ #outfits .wardrobe{margin:7px 0;grid-template-columns:.74fr 1fr}
+ #outfits #styles{grid-template-columns:1fr 1fr;gap:5px}
+ #outfits #styles button{padding:6px;font-size:14px}
+ #outfits #styles small{font-size:11px}
+ #outfits #portrait{height:clamp(114px,48dvh,200px)}
+ #outfits #enter{min-height:44px}
+}

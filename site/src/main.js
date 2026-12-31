@@ -51,7 +51,10 @@ function showOutfit(choice){
   style=choice;
   for(const button of document.querySelectorAll('[data-outfit]'))
     button.setAttribute('aria-pressed',button.dataset.outfit===choice);
-  if(!world)return;
+  if(!world){
+    get('preview-note').textContent=choice[0].toUpperCase()+choice.slice(1)+' selected · Loading preview…';
+    return;
+  }
   if(!preview){
     const camera=new T.PerspectiveCamera(32,392/580,.05,20);
     camera.position.set(.1,1.1,3.68);camera.lookAt(0,.89,0);
@@ -67,7 +70,14 @@ function showOutfit(choice){
       scene.add(model);world.portrait(scene,camera,get('portrait'));scene.remove(model);
     };
   }
-  preview(choice);
+  try{
+    preview(choice);
+    get('preview-note').hidden=true;
+  }catch(error){
+    console.warn('Outfit preview unavailable',error);
+    get('preview-note').textContent='Outfit selected';
+    get('preview-note').hidden=false;
+  }
 }
 function wardrobe(){
   outfits.showModal();showOutfit(style);
@@ -134,6 +144,7 @@ function leaveRide(){
   if(!position){notify('Move a little farther away to park.');return false}
   player.spawn(position.x,position.z,position.floor??roadHeight,position.yaw,-.16);
   world.network.park(v);
+  releasePedals();boostPointer=null;resetThumb();
   app.classList.remove('riding');
   changing=true;anchor=null;
   return true;
@@ -153,15 +164,42 @@ async function ride(){
     notify('This ride is unavailable. Choose another vehicle in Places.');return;
   }
   player.spawn(v.x,v.z,roadHeight,v.yaw,0);
+  resetThumb();
   app.classList.add('riding');changing=true;
   anchor={x:v.x,z:v.z};
   arrive([...pickups].find(([,item])=>item.id===v.id)[0]);
-  notify(touch?'Steer on the left. Hold Go or Boost. Hold Brake to reverse.':'W/S to drive • A/D to steer • Hold Shift to boost • R to park',4000);
+  notify(touch?'Hold ‹ or › to steer. Hold Go or Boost. Brake stops, then reverses.':'W/S to drive • A/D to steer • Hold Shift to boost • R to park',4000);
 }
 get('ride').onclick=ride;
 const boostButton=get('boost'),dial=get('speedometer'),speedFill=get('speed-fill');
 let boostPointer=null;
-const pedals=new Map();
+const pedals=new Map(),turns=new Map();
+let steer=0,reverseWait=0;
+for(const [id,direction] of [['turn-left',-1],['turn-right',1]]){
+  const button=get(id);
+  button.onpointerdown=e=>{
+    if(!active()||!world.rides.active||chat.visible)return;
+    e.preventDefault();button.setPointerCapture(e.pointerId);
+    turns.set(e.pointerId,direction);button.classList.add('pressed');
+  };
+  button.onpointerup=button.onpointercancel=button.onlostpointercapture=e=>{
+    turns.delete(e.pointerId);
+    if(![...turns.values()].includes(direction))button.classList.remove('pressed');
+  };
+  button.oncontextmenu=e=>e.preventDefault();
+}
+function touchDrive(v,dt){
+  const brake=[...pedals.values()].includes(1);
+  const gas=pedals.size>0||boostPointer!==null;
+  reverseWait=brake&&v.speed<=.01?reverseWait+dt:0;
+  const z=brake?(reverseWait>.42?1:0):gas?-1:0;
+  let side=0;
+  for(const dir of turns.values())side+=dir;
+  // Gentle short taps, full steering for a sustained turn. Centre on release.
+  if(!side || side*steer<0)steer=0;
+  steer=Math.max(-1,Math.min(1,steer+side*dt*5.5));
+  return {x:steer,z};
+}
 for(const [id,direction] of [['gas',-1],['brake',1]]){
   const pedal=get(id);
   pedal.onpointerdown=e=>{
@@ -171,11 +209,15 @@ for(const [id,direction] of [['gas',-1],['brake',1]]){
     pedals.set(e.pointerId,direction);pedal.classList.add('pressed');
   };
   pedal.onpointercancel=pedal.onlostpointercapture=pedal.onpointerup=e=>{
-    pedals.delete(e.pointerId);pedal.classList.remove('pressed');
+    pedals.delete(e.pointerId);
+    if(![...pedals.values()].includes(direction)){
+      pedal.classList.remove('pressed');if(direction===1)reverseWait=0;
+    }
   };
 }
 function releasePedals(){
-  pedals.clear();
+  pedals.clear();turns.clear();steer=reverseWait=0;
+  for(const id of ['turn-left','turn-right'])get(id).classList.remove('pressed');
   get('gas').classList.remove('pressed');get('brake').classList.remove('pressed');
 }
 function stopDrive(){
@@ -195,7 +237,7 @@ boostButton.onpointerup=boostButton.onpointercancel=boostButton.onlostpointercap
 };
 boostButton.oncontextmenu=e=>e.preventDefault();
 function speedometer(v){
-  if(!v){if(pedals.size)releasePedals();boostPointer=null;return}
+  if(!v){if(pedals.size||turns.size||steer)releasePedals();boostPointer=null;return}
   const kmh=Math.round(Math.abs(v.speed)*3.6);
   const boosted=!!v.boosting && v.speed>0 && !races.locked;
   update(get('speed-number'),String(kmh));
@@ -268,9 +310,8 @@ function advance(){
   if(boarding || races.locked)return;
   if(world.rides.active){
     const v=world.rides.active;
-    const pedal=pedals.size?Math.max(...pedals.values()):boostPointer!==null?-1:0;
-    if(v.speed || player.keys.size || player.stick.x || player.stick.z || pedal){
-      const control=pedal?{x:player.stick.x,z:pedal}:player.stick;
+    const control=touch||pedals.size||boostPointer!==null?touchDrive(v,dt):player.stick;
+    if(v.speed || player.keys.size || control.x || control.z){
       world.rides.step(dt,player.keys,control,boostPointer!==null);
       Object.assign(player,{x:v.x,z:v.z,yaw:v.yaw,speed:v.speed,pitch:0});
       changing=true;
@@ -304,7 +345,7 @@ function tick(){
   quiz.update(spot);
   if(!races.competing&&!world.overview)quiz.mission(player.sipping&&player.seated?.table?'tea':player.swimming?'swim':
     Math.abs(world.rides.active?.speed||0)>1?'ride':({43:'veranda',44:'passage',45:'gallery'})[spot?.id],last);
-  if(last>=mapDue){mapDue=last+110;paintMap(player,world.network.positions(),world.rides.vehicles)}
+  if(last>=mapDue){mapDue=last+(touch?185:110);paintMap(player,world.network.positions(),world.rides.vehicles)}
   speedometer(world.rides.active);
   if(changing && !world.overview){
     if(anchor && Math.hypot(anchor.x-player.x,anchor.z-player.z)>1.55)anchor=null;
@@ -312,7 +353,7 @@ function tick(){
     const seated=!!player.seated;
     update(get('sit'),seated?'Stand':'Sit');
     if(get('run').getAttribute('aria-pressed')!==String(player.run))get('run').setAttribute('aria-pressed',player.run);
-    setHidden(get('seat-hint'),!seated && !player.candidate());
+    setHidden(get('seat-hint'),!seated && (world.rides.active || !player.candidate()));
     update(get('seat-hint'),seated?'E   Stand':'E   Sit');
   }
   const vehicle=world.rides.active || world.rides.near(player.x,player.z);
@@ -411,7 +452,7 @@ document.addEventListener('mousemove',e=>{
 });
 canvas.onpointerdown=e=>{
   if(!active() || chat.visible || locked() || e.button!==0 || drag || world.overview===16)return;
-  if(e.pointerType==='touch' && e.clientX<innerWidth*.42 && e.clientY>innerHeight*.38&&!world.overview){
+  if(!world.rides.active && e.pointerType==='touch' && e.clientX<innerWidth*.42 && e.clientY>innerHeight*.38&&!world.overview){
     if(thumb===null)beginThumb(e,true);
     return;
   }
@@ -433,7 +474,7 @@ function resetThumb(){
   stick.style.transform='';stick.firstElementChild.style.transform='';
 }
 function beginThumb(e,floating){
-  if(thumb!==null||!active()||chat.visible)return;
+  if(thumb!==null||!active()||chat.visible||world.rides.active)return;
   e.preventDefault();
   const r=stick.getBoundingClientRect();
   originX=r.left+r.width/2;originY=r.top+r.height/2;radius=r.width*.315;
@@ -461,7 +502,7 @@ stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=e=>{
   if(e.pointerId===thumb)resetThumb();
 };
 window.addEventListener('blur',()=>{resetThumb();releasePedals();boostPointer=null;drag=null;player?.keys.clear()});
-window.addEventListener('resize',()=>{if(thumb!==null)resetThumb()});
+window.addEventListener('resize',()=>{if(thumb!==null)resetThumb();releasePedals();boostPointer=null});
 for(const [id,code] of [['sit','KeyE'],['jump','Space'],['view','KeyV'],['audio','KeyF'],['seat-hint','KeyE']])
   get(id).onclick=()=>action(code);
 get('run').onclick=()=>{if(!player.seated){player.run=!player.run;changing=true}};

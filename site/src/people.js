@@ -456,31 +456,10 @@ export function posePerson(group,{sitting=false,speed=0,time=0,jumping=false,swi
   }
 }
 
-// NPCs use lower resolution geometry. Bake one draw per little conversation
-// group so the renderer can skip the groups outside its field of view.
-import {groups,visitors} from './visitors.js';
 import {advanceCrowds} from './crowd-motion.js';
 export function addPeople(scene,register=()=>{}){
   const crowd=new THREE.Group();
   crowd.name='Campus visitors';
-  let counter=0;
-  const live=[];
-  for(const [style,x,y,z,angle] of groups.flat()){
-    const person=build(style,true,counter++);
-    person.scale.setScalar([.976,1.034,.948,1][counter%4]);
-    person.name='Walking visitor '+counter;
-    const tag=register(style,x,y+1.84*person.scale.y,z);
-    person.position.set(x,y,z);person.rotation.y=angle;
-    person.updateMatrixWorld(true);
-    const pieces=[];
-    person.traverseVisible(o=>{if(o.isMesh)pieces.push(o.geometry.clone().applyMatrix4(o.matrixWorld))});
-    const distant=new THREE.Mesh(mergeGeometries(pieces),fabric);
-    for(const piece of pieces)piece.dispose();
-    distant.geometry.translate(-x,-y,-z).rotateY(-angle);
-    distant.position.copy(person.position);distant.rotation.y=angle;
-    person.visible=false;crowd.add(person,distant);
-    live.push({person,tag,distant,seed:counter});
-  }
   // Walk on the galleries, separated from motor traffic. The two lanes
   // have different endpoints and a short pause at each turn.
   const walkers=[['student',-18,-8,-73.44,.90],['visitor',12,27,-73.55,.90],
@@ -497,29 +476,6 @@ export function addPeople(scene,register=()=>{}){
     last=ms;
     const t=ms/1000;
     advanceCrowds(now);
-    const positions=visitors(now);
-    for(const [i,{person,tag,distant,seed}] of live.entries()){
-      const {x,y,z,yaw,speed}=positions[i];
-      if(tag){tag.position.x=x;tag.position.z=z}
-      const distance=Math.hypot(viewer.x-x,viewer.z-z);
-      const close=distance<(compact?9:25);
-      if(compact&&distance>55){person.visible=distant.visible=false;continue}
-      person.visible=close;distant.visible=!close;
-      const model=close?person:distant;
-      model.position.set(x,y+(close?0:.024*speed*Math.abs(Math.sin(t*4))),z);
-      model.rotation.y=yaw;
-      if(!close)continue;
-      const u=t+seed*1.74,wave=speed?0:Math.max(0,Math.sin(u*1.13))**2;
-      posePerson(person,{time:t,speed:speed*1.6});
-      const {head,arms,torso}=rigs.get(person);
-      head.rotation.x+=wave*.1*Math.sin(5*u);
-      if(!speed)torso.rotation.y=.1*Math.sin(u);
-      const arm=arms[seed%2];
-      const hello=Math.hypot(viewer.x-x,viewer.z-z)<4 && seed%2===0;
-      arm.upper.rotation.x-=wave*(hello?1.1:.46);
-      arm.lower.rotation.x-=wave*(hello?1.42:.91);
-      arm.upper.rotation.z+=arm.k*wave*(hello?.65+.26*Math.sin(u*9):.23);
-    }
     walkers.forEach(({body,tag,a,b,z,y,pace},i)=>{
       const seconds=(b-a)/pace,half=seconds+.65,u=(t+i*3.6)%(2*half),back=u>=half;
       const elapsed=u%half,turn=Math.max(0,(elapsed-seconds)/.65);
@@ -527,7 +483,8 @@ export function addPeople(scene,register=()=>{}){
       body.position.set(x,y,z);
       body.rotation.y=(back?-1:1)*PI*(.5-turn*turn*(3-2*turn));
       if(tag)tag.position.x=x;
-      if(Math.hypot(viewer.x-x,viewer.z-z)<40){
+      body.visible=!compact||Math.hypot(viewer.x-x,viewer.z-z)<40;
+      if(body.visible){
         posePerson(body,{time:t,speed:turn?0:pace*1.66});
       }
     });

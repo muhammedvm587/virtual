@@ -69,8 +69,8 @@ function crowdLevels(scene){
   return camera=>{
     for(const {mesh,center,low,full} of levels){
       const distance=camera.position.distanceToSquared(center);
-      if(distance>34*34)mesh.geometry=low;
-      else if(distance<30*30)mesh.geometry=full;
+      if(distance>18*18)mesh.geometry=low;
+      else if(distance<15*15)mesh.geometry=full;
     }
   };
 }
@@ -383,6 +383,31 @@ export async function createWorld(canvas,progress,notify){
   addGardens(scene,venue.extras,seats);
   const showGuests=addAudience(scene,seats,venue.extras,labels.register,compact);
   const updateCrowd=crowdLevels(scene);
+  // Skip small distant interior details without changing collisions or the map.
+  const details=[];
+  function indexDetails(){
+    if(!mobileDetail)return;
+    scene.updateMatrixWorld(true);
+    scene.traverse(o=>{
+      if(!o.isMesh||o.layers.mask!==1)return;
+      const label=o.name+' '+o.parent?.name;
+      const range=/Research_stacks|Reference_island|_Lab$|_Office$|upholstered seating|Library . conference hall|bookshelf|library . book|classroom . desk/i.test(label)?28:
+        /Landscape.*planters|textiles and service ware|chaya makkani . tables|tea stall|tea court . contact/i.test(label)?23:
+        /Convocation chairs|Masjid pond . box|Pond . palms/i.test(label)?42:0;
+      if(!range)return;
+      const box=new THREE.Box3().setFromObject(o);
+      if(!box.isEmpty())details.push({o,range,box});
+    });
+  }
+  function detailRange(camera){
+    for(const {o,range,box} of details){
+      const p=camera.position;
+      const dx=Math.max(0,box.min.x-p.x,p.x-box.max.x);
+      const dz=Math.max(0,box.min.z-p.z,p.z-box.max.z);
+      const behind=camera===eye&&box.min.z>camera.position.z+2&&Math.cos(player.yaw)>.99&&Math.abs(player.pitch)<.25;
+      o.layers.mask=!overview&&(dx*dx+dz*dz>range*range || behind)?0:1;
+    }
+  }
   quizSigns(scene,venue.extras);
   const terrain=new CampusCollision(campus,venue.extras);
   prepareLibrary(campus);
@@ -398,6 +423,7 @@ export async function createWorld(canvas,progress,notify){
   }
   await yieldFrame();
   batchBuildings(campus);
+  indexDetails();
   campus.traverse(o=>{
     if(!o.isMesh)return;
     o.castShadow=!o.material.transparent;o.receiveShadow=true;
@@ -518,7 +544,7 @@ export async function createWorld(canvas,progress,notify){
       if(gl.clientWaitSync(pending[0],0,0)===gl.TIMEOUT_EXPIRED)break;
       gl.deleteSync(pending.shift());
     }
-    return pending.length<2;
+    return pending.length<(mobileDetail?1:2);
   }
   function draw(time){
     if(!cover && camera===eye){
@@ -559,11 +585,11 @@ export async function createWorld(canvas,progress,notify){
     screen.project(camera);
     // Skip distant vehicles before traversing their wheels and trim.
     for(const v of rides.vehicles){
-      const range=v.boat?90:v.heavy?94:68;
+      const range=v.boat?90:mobileDetail?(v.heavy?59:42):v.heavy?94:68;
       v.body.visible=!compact||overview||cover||v===rides.active||
         (v.x-camera.position.x)**2+(v.z-camera.position.z)**2<range*range;
     }
-    updateCrowd(camera);
+    detailRange(camera);updateCrowd(camera);
     renderer.render(scene,camera);
     if(pending.length<2){
       const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
@@ -583,6 +609,7 @@ export async function createWorld(canvas,progress,notify){
     scene.fog.density=0;labels.layer.visible=false;
     renderer.setPixelRatio(1);renderer.setSize(width,height,false);
     for(const v of rides.vehicles)v.body.visible=false;
+    for(const {o} of details)o.layers.mask=1;
     renderer.render(scene,top);
     for(const v of rides.vehicles)v.body.visible=true;
     const image=document.createElement('canvas');
@@ -630,7 +657,7 @@ export async function createWorld(canvas,progress,notify){
   eye.rotation.set(player.pitch,player.yaw,0,'YXZ');
   eye.updateMatrixWorld();
   scene.updateMatrixWorld(true);
-  updateCrowd(eye);
+  detailRange(eye);updateCrowd(eye);
   // Compile the entrance in small groups. Reuse the actual lights and fog,
   // and leave mesh parents and their world-space transforms untouched.
   const bounds=new THREE.Frustum().setFromProjectionMatrix(
@@ -638,7 +665,7 @@ export async function createWorld(canvas,progress,notify){
   const meshes=[],lights=[];
   scene.traverseVisible(o=>{
     if(o.isLight)lights.push(o);
-    if((o.isMesh||o.isSprite||o.isLine)&&(!o.frustumCulled||bounds.intersectsObject(o)))meshes.push(o);
+    if(o.layers.test(eye.layers)&&(o.isMesh||o.isSprite||o.isLine)&&(!o.frustumCulled||bounds.intersectsObject(o)))meshes.push(o);
   });
   const batch=new THREE.Scene();
   batch.matrixWorldAutoUpdate=false;
@@ -652,7 +679,7 @@ export async function createWorld(canvas,progress,notify){
       await yieldFrame();
       if(gl.isContextLost())throw Error('WebGL context lost');
       await renderer.compileAsync(batch,eye);
-      renderer.render(batch,eye);
+      if(!mobileDetail)renderer.render(batch,eye);
       progress(95+Math.floor(i*4/meshes.length),'Preparing entrance');
     }
   }finally{

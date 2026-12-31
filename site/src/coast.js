@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {boulevard} from './coast-plan.js';
+import {boulevard,coastLamps} from './coast-plan.js';
 
 function sign(parent,text,x,y,z,w,angle=0,bg='#064551'){
  const c=document.createElement('canvas');c.width=768;c.height=128;
@@ -26,9 +26,9 @@ function batch(parent){
 
 function streets(group){
  const asphalt=batch(group),lines=batch(group),lamps=batch(group),bulbs=batch(group);
- let next=0,lampAt=8;
+ let next=0;
  function road(points,h){
-   let length=0;next=0;lampAt=8;
+   let length=0;next=0;
    for(let i=1;i<points.length;i++){
      const [x,z]=points[i-1],[u,v]=points[i];
      const d=Math.hypot(u-x,v-z),s=(u-x)/d,c=(v-z)/d,a=Math.atan2(s,c);
@@ -43,13 +43,6 @@ function streets(group){
        const k=next-length;
        lines.put(x+k*s,h+.032,z+k*c,.17,.01,2.5,0xffca58,a);
      }
-     for(;lampAt<length+d;lampAt+=22){
-       const k=lampAt-length,px=x+k*s+c*13,pz=z+k*c-s*13;
-       if(Math.abs(px-18)<13||pz<75||Math.abs(pz-152)<13||pz>154||Math.abs(px)<33)continue;
-       lamps.put(px,2.8,pz,.12,5.6,.12,0x233948);
-       lamps.put(px-c*.55,5.6,pz+s*.55,1.25,.12,.21,0x233948,a);
-       bulbs.put(px-c,5.49,pz+s,.68,.14,.35,0xffecb0,a);
-     }
      length+=d;
    }
  }
@@ -60,6 +53,12 @@ function streets(group){
    for(const z of [49.3,72.7])lines.put(x,.06,z,5,.01,.15,0xfff6dc);
  }
  road(boulevard,.022);road([[18,73],[18,140]],.025);
+ for(const [px,pz,a] of coastLamps){
+   const c=Math.cos(a),s=Math.sin(a);
+   lamps.put(px,2.8,pz,.12,5.6,.12,0x233948);
+   lamps.put(px-c*.55,5.6,pz+s*.55,1.25,.12,.21,0x233948,a);
+   bulbs.put(px-c,5.49,pz+s,.68,.14,.35,0xffecb0,a);
+ }
  asphalt.finish();lines.finish();lamps.finish();bulbs.finish(undefined,false);
  for(const x of [-60,18,60]){
    sign(group,x===18?'BEACH   •   DIRECT':'COAST LOOP   ↑',x+15,2.6,77,5,Math.PI);
@@ -111,6 +110,8 @@ function market(group,extras){
 export function createCoast(scene,extras,seats){
  const group=new T.Group();group.name='Coast road and beach';scene.add(group);
  streets(group);market(group,extras);
+ for(const [x,z] of [...coastLamps,[-45,77.1],[33,77.1],[75,77.1]])
+   extras.push({x,z,w:.16,d:.16,minY:0,maxY:2.5});
  const resort=new T.Group();
  group.add(resort);
  const boxes=batch(resort),palms=batch(resort),shade=batch(resort);

@@ -49,3 +49,17 @@ export function coastLocation(x,z){
  if(z>=60)return 56;
 }
 
+
+export const coastLamps=[];
+let nextLamp=8;
+for(let i=1;i<boulevard.length;i++){
+ const [x,z]=boulevard[i-1],[u,v]=boulevard[i];
+ if((z+v)/2<75)continue;
+ const d=Math.hypot(u-x,v-z),s=(u-x)/d,c=(v-z)/d;
+ for(;nextLamp<d;nextLamp+=22){
+   const px=x+nextLamp*s+c*13,pz=z+nextLamp*c-s*13;
+   if(Math.abs(px-18)<13||pz<75||Math.abs(pz-152)<13||pz>154||Math.abs(px)<33)continue;
+   coastLamps.push([px,pz,Math.atan2(s,c)]);
+ }
+ nextLamp-=d;
+}
