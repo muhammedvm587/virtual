@@ -1,15 +1,10 @@
 import {localDrive} from './coast-plan.js';
-import {parking,serviceBays} from './roads.js';
-// The client and multiplayer server use the same ground plan. Coordinates
-// are metres in the game, with the main entrance at (0,0) facing -Z.
-import {onRoad} from './roads.js';
+import {pondGarden} from './pond-layout.js';
 
 // [left, right, far Z, near Z]. Use full rectangles, so a long vehicle
 // cannot straddle a thin fence with all four corners in clear ground.
 const obstacles=[
-  // The generator lorries remain stationary. Buses and trucks now have
-  // moving footprints shared with the server through drive-rules.js.
-  [-24.40,-18.22,-34.11,-30.98],[27.42,34.56,-35.02,-32.10],
+  // Parked vehicles are checked dynamically in drive-rules.js.
   // Blue gate leaves, boundary wall, welcome board and entrance benches.
   [-46,-2.94,-.2,.47],[2.94,51,-.2,.47],
   [-3.9,-2.94,-3.35,0],[2.94,3.9,-3.35,0],[-7.78,-4.06,-.39,-.27],
@@ -91,34 +86,11 @@ export function canDrive(x,z,w=0,d=0){
   if(!Number.isFinite(x)||!Number.isFinite(z)||!Number.isFinite(w)||!Number.isFinite(d)||w<0||d<0)return false;
   const a=w/2+.05,b=d/2+.05;
   const left=x-a,right=x+a,far=z-b,near=z+b;
-  // Use one continuous footprint across the lot, both road edges and the neighbourhood.
-  if((far>=2.6 && near>=9.25)||x>=66){
-    if(!localDrive(x,z,a,b))return false;
-    if(x>=66&&far<38&&(left<66.55||right>77||far< -32))return false;
-    if(near>49&&left< -5)return false;
-    if(Math.abs(Math.abs(x-128)-2.35)<a+.07&&Math.abs(z-113.7)<b+.07)return false;
-    if(far<49&&x<66){
-
-
-      for(const px of [left,x,right])for(const pz of [far,z,Math.min(near,48.99)]){
-        if(pz>=49 || (px>=-70&&px<=-19) || onRoad(px,pz))continue;
-        return false;
-      }
-    }
-    return true;
-  }
-  // Allow long vehicles to span the road and gate apron together.
-  if(left>=-7 && right<=7 && near<=9.4 && far>=.48)return true;
-  if(far>=2.6 || left < -45.6 || right > 50.6 || far>0 && (left < -2.94 || right > 2.94)){
-    // On a bend the middle of the inside edge can leave the road even
-    // while all four corners are on asphalt. Check the closest point to
-    // the loop's centre (1,30) as well as all four outer extremes.
-    return onRoad(left,far) && onRoad(right,far) && onRoad(left,near) && onRoad(right,near)
-      && onRoad(Math.max(left,Math.min(1,right)),Math.max(far,Math.min(30,near)));
-  }
-  // The apron joins the gate to the road. Beyond the near kerb are the
-  // pond, prayer grounds and gardens, all reserved for people on foot.
-  if(far < -100.6 || near>9.4 || (near>0 && (left < -2.94 || right > 2.94)))return false;
+  if(!localDrive(x,z,a,b))return false;
+  // Protected grounds and parking signposts are physical obstacles even off road.
+  if(near>pondGarden.front&&far<37&&right>pondGarden.west&&left<66.45)return false;
+  if(Math.abs(Math.abs(x-128)-2.35)<a+.07&&Math.abs(z-113.7)<b+.07)return false;
+  if(far>.48||left>52||right< -47||near< -111)return true;
   for(const [x0,x1,z0,z1] of obstacles){
     if(right>x0 && left<x1 && near>z0 && far<z1)return false;
   }

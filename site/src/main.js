@@ -1,4 +1,4 @@
-import {prefs,saveSettings,unlock} from './environment.js';
+import {prefs,saveSettings,unlock,crashSound} from './environment.js';
 import {berth,ships} from './coast-plan.js';
 import * as T from 'three';
 import { createWorld } from './world.js';
@@ -106,7 +106,7 @@ get('enter').onclick=()=>{
     // The entry view has already been drawn during loading.
     travel(6);
     chat.start(name);
-    notify('Welcome, '+name+'. '+(touch?'Use the joystick to walk and swipe to look.':'Walk with the arrow keys or WASD. Press M for places or V to see your outfit.'),6500);
+    notify('Welcome, '+name+'. '+(touch?'Use the joystick to walk and swipe to look.':'Walk with the arrow keys or WASD. Press M for places or V to switch camera views.'),6500);
   }else{resume();notify('Outfit changed. '+(touch?'Tap the camera to switch views.':'Press V to switch views.'))}
   get('session-label').textContent=modeLabel();
   world.network.join(name,style);
@@ -116,6 +116,7 @@ get('edit').onclick=wardrobe;
 function arrive(id,force=false){
   if(id===area && !force)return;
   area=id;
+  if(!id){update(get('location'),'Open ground');return}
   const [title,info]=places[id-1];
   update(get('location'),title);
   const milestone=goals.includes(id) && !received.has(id);
@@ -240,7 +241,13 @@ boostButton.onpointerup=boostButton.onpointercancel=boostButton.onlostpointercap
   boostPointer=null;
 };
 boostButton.oncontextmenu=e=>e.preventDefault();
+let lastImpact;
 function speedometer(v){
+  if(v?.impact&&v.impact!==lastImpact){
+    lastImpact=v.impact;
+    crashSound(lastImpact.strength);
+    notify((lastImpact.vehicle?'Vehicle collision':'Impact')+' · '+lastImpact.kmh+' km/h · '+(touch?'Brake to reverse':'Hold S to reverse'),1900);
+  }
   if(!v){if(pedals.size||turns.size||steer)releasePedals();boostPointer=null;return}
   const kmh=Math.round(Math.abs(v.speed)*3.6);
   const boosted=!!v.boosting && v.speed>0 && !races.locked;
@@ -307,22 +314,132 @@ function syncClock(){
 }
 document.addEventListener('visibilitychange',syncClock);
 get('time').hidden=true;
-let drone=null;
+let drone=null,recording=null,noteTimer;
+const film=get('film'),panel=get('camera-panel'),sweep=get('sweep');
+function filmNote(text){
+  get('film-note').textContent=text;clearTimeout(noteTimer);
+  noteTimer=setTimeout(()=>get('film-note').textContent='',4600);
+}
+function cameraPanel(show){
+  panel.hidden=!show;
+  get('tune').setAttribute('aria-expanded',String(show));
+}
+get('tune').onclick=()=>cameraPanel(panel.hidden);
+get('lens').onchange=()=>drone.fov=Number(get('lens').value);
+get('gimbal').onchange=()=>drone.stable=get('gimbal').checked;
+get('tilt').onchange=()=>drone.pitch=Number(get('tilt').value)*Math.PI/180;
+get('drone-view').onclick=()=>{
+  if(!drone||recording)return;
+  drone.third=!drone.third;
+  get('drone-view').textContent=drone.third?'Onboard':'Chase';
+};
+function stopFilm(){
+  const rec=recording;if(!rec)return;
+  recording=null;get('drone-view').disabled=false;
+  if(rec.state!=='inactive')rec.stop();
+  rec.stream.getTracks().forEach(t=>t.stop());
+  film.classList.remove('recording');film.textContent='● Record';
+  if(drone){drone.capture=null;drone.recordWidth=0;world.resizeFlight()}
+  get('pixels').disabled=get('cadence').disabled=false;
+}
+function startFilm(){
+  if(!drone||recording)return;
+  if(!canvas.captureStream||!window.MediaRecorder){filmNote('Video recording unavailable in this browser.');return}
+  let stream;
+  try{
+    cameraPanel(false);
+    const chunks=[],fps=Number(get('cadence').value);
+    const mimeType=['video/webm;codecs=vp8','video/mp4;codecs=avc1.42001f','video/mp4','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
+    drone.recordWidth=Number(get('pixels').value);world.resizeFlight();
+    // A separate recording canvas keeps a fixed video size through phone rotation.
+    const output=document.createElement('canvas');
+    output.width=Math.max(2,canvas.width&~1);output.height=Math.max(2,canvas.height&~1);
+    const context=output.getContext('2d',{alpha:false});
+    stream=output.captureStream(fps);
+    let nextFrame=0;
+    drone.capture=time=>{
+      if(time<nextFrame)return;
+      nextFrame=Math.max(nextFrame+1000/fps,time);
+      const k=Math.max(output.width/canvas.width,output.height/canvas.height);
+      const w=canvas.width*k,h=canvas.height*k;
+      context.drawImage(canvas,(output.width-w)/2,(output.height-h)/2,w,h);
+    };
+    const rec=new MediaRecorder(stream,{...(mimeType?{mimeType}:{}),videoBitsPerSecond:drone.recordWidth>=1920?10000000:5500000});
+    rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+    rec.onstop=()=>{
+      if(recording===rec)stopFilm();
+      if(!chunks.length){filmNote('No frames captured. Try a lower video setting.');return}
+      const type=chunks[0].type||rec.mimeType;
+      const a=get('last-film');
+      if(a.href)URL.revokeObjectURL(a.href);
+      a.href=URL.createObjectURL(new Blob(chunks,{type}));
+      a.download='Falah-flight-'+Date.now()+(type.includes('mp4')?'.mp4':'.webm');
+      a.hidden=false;a.click();
+      filmNote('Clip ready · Save again from Places');
+    };
+    rec.onerror=()=>{if(recording===rec)stopFilm();filmNote('Recording interrupted. Try a lower video setting.')};
+    rec.start(1000);recording=rec;get('drone-view').disabled=true;rec.started=performance.now();
+    film.classList.add('recording');film.textContent='■ Stop';
+    get('pixels').disabled=get('cadence').disabled=true;
+  }catch{
+    stream?.getTracks().forEach(t=>t.stop());
+    drone.capture=null;drone.recordWidth=0;world.resizeFlight();
+    filmNote('Could not start recording. Try a lower video setting.');
+  }
+}
+function endShot(){
+  if(!drone?.shot)return;
+  const auto=drone.shot.auto;
+  drone.shot=null;sweep.textContent='360° shot';
+  if(auto)stopFilm();
+}
+film.onclick=()=>{if(recording){endShot();stopFilm()}else startFilm()};
+sweep.onclick=()=>{
+  if(!drone)return;
+  if(drone.shot){endShot();return}
+  const d=drone,auto=!recording;
+  if(auto)startFilm();
+  const orbit=get('motion').value==='orbit';
+  if(orbit)d.pitch=Math.max(-1.39,Math.min(-.16,d.pitch));
+  const radius=orbit?d.y/Math.tan(-d.pitch):0;
+  d.shot={auto,yaw:d.yaw,x:d.x,z:d.z,radius,elapsed:0,previous:performance.now(),length:Number(get('duration').value)*1000};
+  d.vx=d.vy=d.vz=d.roll=0;
+  sweep.textContent='Stop 360°';cameraPanel(false);
+};
+function shotFrame(d,now){
+  const q=d.shot;
+  // Avoid skipping part of the turn when the device stalls or changes resolution.
+  if(d.frameAt!==q.lastFrame){
+    q.elapsed+=Math.min(85,Math.max(0,now-q.previous));
+    q.previous=now;q.lastFrame=d.frameAt;
+  }
+  const t=Math.min(1,q.elapsed/q.length);
+  // Ease only at the ends, keeping a constant angular rate through the middle.
+  const u=(t<.1?5*t*t:t>.9?.9-5*(1-t)**2:t-.05)/.9;
+  d.yaw=q.yaw-2*Math.PI*u;
+  d.x=q.x+q.radius*(Math.sin(d.yaw)-Math.sin(q.yaw));
+  d.z=q.z+q.radius*(Math.cos(d.yaw)-Math.cos(q.yaw));
+  if(t===1){d.yaw=q.yaw;d.x=q.x;d.z=q.z;q.complete=true}
+}
+
 const flightKeys=new Set([...keys,'KeyE','KeyQ','Space','ControlLeft','ControlRight']);
 function homeFlight(){
+  endShot();
   const p=world.overview?{x:0,z:50,eye:25,yaw:0}:player;
-  Object.assign(drone,{x:p.x,y:Math.max(18,p.eye+16),z:p.z,yaw:p.yaw,pitch:-.48,
+  Object.assign(drone,{x:p.x,y:Math.max(18,p.eye+16),z:p.z,yaw:p.yaw,pitch:Number(get('tilt').value)*Math.PI/180,
     vx:0,vy:0,vz:0,roll:0,next:0});
 }
 function exitFlight(){
   if(!drone)return;
+  endShot();stopFilm();cameraPanel(false);
   drone=null;world.fly(null);app.classList.remove('flying');
   player.resetInput();resetThumb();drag=null;changing=true;mapDue=0;
 }
 get('fly').onclick=()=>{
   if(boarding)return;
   map.close();
-  drone={keys:new Set(),boost:false};
+  get("drone-view").textContent="Onboard";
+  drone={keys:new Set(),third:true,boost:false,fov:Number(get("lens").value),stable:get("gimbal").checked};
   get('fast-flight').setAttribute('aria-pressed','false');
   homeFlight();world.fly(drone);app.classList.add('flying');resume();
 };
@@ -337,6 +454,7 @@ for(const b of document.querySelectorAll('[data-fly]')){
 }
 function look(dx,dy){
   if(!drone)return player.look(dx,dy);
+  if(drone.shot)return;
   drone.yaw-=dx*.0026;
   drone.pitch=Math.max(-Math.PI/2,Math.min(Math.PI/2,drone.pitch-dy*.0026));
 }
@@ -345,7 +463,7 @@ function flyStep(dt,now){
   const side=pressed('KeyD','ArrowRight')-pressed('KeyA','ArrowLeft')+player.stick.x;
   const forward=pressed('KeyW','ArrowUp')-pressed('KeyS','ArrowDown')-player.stick.z;
   const lift=pressed('KeyE','Space')-Number(pressed('KeyQ','ControlLeft')||d.keys.has('ControlRight'));
-  const speed=d.boost||pressed('ShiftLeft','ShiftRight')?54:15;
+  const speed=d.boost||pressed('ShiftLeft','ShiftRight')?54:Number(get("pace").value);
   const k=speed/Math.max(1,Math.hypot(side,forward)),s=Math.sin(d.yaw),c=Math.cos(d.yaw);
   const ease=1-Math.exp(-dt*5);
   d.vx+=((side*c-forward*s)*k-d.vx)*ease;
@@ -354,7 +472,13 @@ function flyStep(dt,now){
   d.roll+=(-.055*side-d.roll)*ease;
   d.x+=d.vx*dt;d.z+=d.vz*dt;d.y=Math.max(.65,d.y+d.vy*dt);
   if(d.y===.65&&d.vy<0)d.vy=0;
+  if(d.shot){d.roll=d.vx=d.vy=d.vz=0;shotFrame(d,now)}
   if(now>=d.next){
+    if(recording){
+      const sec=Math.max(0,Math.floor((now-recording.started)/1000));
+      film.textContent='■ '+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');
+      if(sec>=180)stopFilm();
+    }
     d.next=now+125;
     const heading=((Math.round(-d.yaw*180/Math.PI)%360)+360)%360;
     get('telemetry').textContent='DRONE   '+String(heading).padStart(3,'0')+'°   '+Math.round(d.y)+' m   '+Math.round(Math.hypot(d.vx,d.vy,d.vz)*3.6)+' km/h';
@@ -426,6 +550,7 @@ function tick(){
   advance();
   if(drone){
     world.tick(last,true,true);
+    if(drone?.shot?.complete&&drone.frameAt===last)endShot();
     frame=requestAnimationFrame(tick);return;
   }
   races.paint();
@@ -480,7 +605,7 @@ function resume(){
   unlock();
   app.dataset.mode='playing';
   document.activeElement?.blur();
-  if(!touch && (drone||!world.overview) && canvas.requestPointerLock && !locked()){
+  if(!touch && !drone && !world.overview && canvas.requestPointerLock && !locked()){
     try{canvas.requestPointerLock()?.catch(()=>{})}catch{}
   }
   changing=true;last=performance.now();
@@ -531,7 +656,12 @@ document.addEventListener('pointerlockchange',()=>{
 window.addEventListener('keydown',e=>{
   if(!active() || chat.visible || e.ctrlKey || e.metaKey || e.altKey)return;
   if(drone){
-    if(flightKeys.has(e.code)){e.preventDefault();drone.keys.add(e.code)}
+    if(e.target.closest?.('#camera-panel')&&e.code!=='Escape')return;
+    if(e.code==='KeyV'&&!e.repeat)get('drone-view').click();
+    else if(e.code==='KeyF'&&!e.repeat)film.click();
+    else if(e.code==='KeyP'&&!e.repeat)sweep.click();
+    else if(e.code==='Escape'&&!panel.hidden)cameraPanel(false);
+    else if(flightKeys.has(e.code)){e.preventDefault();drone.keys.add(e.code)}
     else if(e.code==='KeyR')homeFlight();
     else if(e.code==='KeyM')destinations();
     else if(e.code==='KeyX'||e.code==='Escape')exitFlight();

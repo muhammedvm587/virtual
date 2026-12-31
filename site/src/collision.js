@@ -1,5 +1,5 @@
 import {pondBounds,pondGarden,pondEntry,stairEnd,stepSurface} from './pond-layout.js';
-import {inBuilding,onPier,seaWater,coastWalk,coastRoad} from './coast-plan.js';
+import {worldLimit,inBuilding,onPier,seaWater,coastWalk,coastRoad} from './coast-plan.js';
 import {footLink,onRoad,roadHeight,parking,inParking,gardenAt,serviceBays} from './roads.js';
 
 // The GLB is batched by material. Keep the architecture in Blender metres,
@@ -343,15 +343,7 @@ export class CampusCollision {
     const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))/.085));
     const tryStep = (tx, tz) => {
       const n = -tz;
-      if(tz>=34&&inBuilding(tx,tz))return false;
-      if (!footLink(tx,tz)&&!onRoad(tx,tz)&&!inParking(tx,tz)&&!gardenAt(tx,tz)&&!coastWalk(tx,tz)) {
-        if (tx < -45.6 || tx > 50.6 || n > 100.6) return false;
-        if (n < -9.4) {
-          const garden=tx>=pondGarden.west && tx<=pondGarden.east;
-          const masjid=Math.abs(tx-this.masjidX)<=12.65;
-          if (n < -36.6 || !(garden || masjid)) return false;
-        }
-      }
+      if(Math.abs(tx)>worldLimit||Math.abs(tz)>worldLimit||inBuilding(tx,tz))return false;
       const y = this.floor(tx,tz,ground);
       const pierStep=tz>177 && (onPier(x,z)!==onPier(tx,tz));
       if (!pierStep && Math.abs(y-ground) > stepHeight) {

@@ -78,7 +78,26 @@
         <output id="telemetry"></output>
         <button id="return-flight">Exit drone</button>
         <div id="reticle"></div>
-        <div id="flight-help">WASD / arrows · Fly &nbsp; Q / E · Down / up &nbsp; Shift · Boost &nbsp; Mouse · Look &nbsp; R · Home &nbsp; X · Exit</div>
+        <div id="camera-tools">
+          <button id="film">● Record</button>
+          <button id="sweep">360° shot</button>
+          <button id="drone-view">Onboard</button>
+          <button id="tune" aria-expanded="false">Camera</button>
+        </div>
+        <section id="camera-panel" hidden aria-label="Flight camera settings">
+          <label>Flight<select id="pace"><option value="5">Cine</option><option value="15" selected>Normal</option><option value="34">Sport</option></select></label>
+          <label>Lens<select id="lens"><option value="82">Wide</option><option value="65" selected>Standard</option><option value="40">2×</option></select></label>
+          <label>Tilt<select id="tilt"><option value="0">Horizon</option><option value="-28" selected>−28°</option><option value="-55">−55°</option><option value="-90">Straight down</option></select></label>
+          <label>360° shot<select id="motion"><option value="pan">Pan in place</option><option value="orbit">Orbit subject</option></select></label>
+          <label>Duration<select id="duration"><option value="12">12 s</option><option value="24" selected>24 s</option><option value="45">45 s</option></select></label>
+          <label>Video<select id="pixels"><option value="960">960 px</option><option selected value="1280">1280 px</option><option value="1920">1920 px</option></select></label>
+          <label>Frame rate<select id="cadence"><option value="24">24 fps</option><option value="30" selected>30 fps</option><option value="60">60 fps</option></select></label>
+          <label><input type="checkbox" id="gridlines"> Grid</label>
+          <label><input type="checkbox" id="gimbal" checked> Stabilize</label>
+          <small>Video uses the screen shape and selected long edge. Orbit circles the ground point under the crosshair. Drag to look. Silent clips stop after 3 minutes.</small>
+        </section>
+        <output id="film-note" aria-live="polite"></output>
+        <div id="flight-help">WASD / arrows · Fly &nbsp; Q / E · Down / up &nbsp; Shift · Boost &nbsp; Drag · Look &nbsp; R · Home &nbsp; V · View &nbsp; F · Record &nbsp; X · Exit</div>
         <div id="lift"><button data-fly="KeyE">↑ Up</button><button data-fly="KeyQ">↓ Down</button><button id="fast-flight" aria-pressed="false">Boost</button><button id="home-flight">Home</button></div>
       </section>
       <div class="location">
@@ -229,7 +248,7 @@
       <p id="quest"></p>
       <button id="fly" type="button"><strong>✧ &nbsp;Drone View</strong><span>Free flight ↗</span></button>
       <small style="display:block;margin:8px 0">Kundamkuzhi · Approximate surroundings · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:inherit">© OpenStreetMap contributors</a></small>
-      <div id="destinations"></div>
+      <a id="last-film" hidden>Save last drone video</a><div id="destinations"></div>
       <p>Select a view to travel there. The three aerial views have a button to return to the entrance.</p>
     </dialog>
     <dialog id="instructions" aria-labelledby="help-title">

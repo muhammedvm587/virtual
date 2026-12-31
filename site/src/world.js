@@ -438,8 +438,45 @@ export async function createWorld(canvas,progress,notify){
   const plan=cameras.get(16).clone();
   plan.position.z=-32;
   const aerial=new THREE.PerspectiveCamera(72,1,.15,1600);
-  let drone=null;
-  let camera=eye,overview=0,cover=true,third=false,dirty=true,lastVideo=0;
+  let drone=null,quad;
+  function makeQuad(){
+    const root=new THREE.Group(),rotors=[];
+    root.name='Flight camera';
+    const silver=new THREE.MeshStandardMaterial({color:0xb9c4c8,roughness:.49,metalness:.24});
+    const carbon=new THREE.MeshStandardMaterial({color:0x242e35,roughness:.6});
+    const led=new THREE.MeshBasicMaterial({color:0x41ffb0});
+    const red=new THREE.MeshBasicMaterial({color:0xff5c34});
+    const blur=new THREE.MeshBasicMaterial({color:0x344047,transparent:true,opacity:.16,side:THREE.DoubleSide,depthWrite:false});
+    function part(geometry,material,x,y,z,parent=root){
+      const mesh=new THREE.Mesh(geometry,material);
+      mesh.position.set(x,y,z);parent.add(mesh);return mesh;
+    }
+    const unit=new THREE.BoxGeometry(),ball=new THREE.SphereGeometry(1,18,12);
+    function box(mat,x,y,z,w,h,d,parent){
+      const m=part(unit,mat,x,y,z,parent);m.scale.set(w,h,d);return m;
+    }
+    part(ball,silver,0,0,0).scale.set(.155,.09,.265);
+    box(carbon,0,-.036,0,.232,.072,.39);
+    box(silver,0,.057,.035,.188,.05,.286);
+    box(led,0,.003,.252,.093,.014,.012);
+    part(ball,carbon,0,-.071,-.19).scale.setScalar(.078);
+    part(ball,new THREE.MeshStandardMaterial({color:0x214863,metalness:.6}),0,-.069,-.244).scale.set(.045,.045,.028);
+    const hub=new THREE.CylinderGeometry(.047,.042,.063,14);
+    const disk=new THREE.CircleGeometry(.203,32);
+    for(const side of [-1,1])for(const end of [-1,1]){
+      const x=side*.319,z=end*.255;
+      box(silver,x*.61,0,z*.66,.31,.037,.05).rotation.y=-side*end*.59;
+      part(hub,carbon,x,.018,z);
+      box(end>0?led:red,x,-.013,z,.05,.013,.061);
+      const rotor=new THREE.Group();rotor.position.set(x,.059,z);root.add(rotor);
+      box(carbon,0,0,0,.408,.007,.022,rotor);
+      part(disk,blur,x,.058,z).rotation.x=-Math.PI/2;
+      rotors.push({rotor,sign:side*end});
+    }
+    scene.add(root);
+    return {root,rotors};
+  }
+  let camera=eye,overview=0,cover=true,third=true,dirty=true,lastVideo=0;
   const network=multiplayer(scene,rides,player,labels,notify,()=>{dirty=true});
   const serve=tableService(districts.tea,diningSeats,labels,player,notify);
   const swim=swimmingCourse(scene,player,notify);
@@ -461,6 +498,7 @@ export async function createWorld(canvas,progress,notify){
   const screen=broadcast(scene,venue,()=>{dirty=true},notify);
   let scale=mobileDetail?.68:compact?.8:1, baseRatio=1, sampleStart=0, samples=0, previous=0, fastWindows=0;
   function adapt(time,playing){
+    if(drone?.recordWidth)return;
     // Measure animation callbacks, not optional draws while standing still.
     if(playing && previous && time-previous>750 && scale>.48){scale=.48;renderer.setPixelRatio(baseRatio*scale);dirty=true}
     if(!playing || overview || !previous || time-previous>750){
@@ -484,7 +522,8 @@ export async function createWorld(canvas,progress,notify){
     const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);
     const aspect=w/h;
     baseRatio=Math.min(devicePixelRatio,cinematic?2:compact?.95:1.2,Math.sqrt((cinematic?4100000:mobileDetail?320000:compact?405000:1150000)/(w*h)));
-    if(renderer.getPixelRatio()!==baseRatio*scale)renderer.setPixelRatio(baseRatio*scale);
+    const ratio=drone?.recordWidth?drone.recordWidth/Math.max(w,h):baseRatio*scale;
+    if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);
     const dimensions=renderer.getSize(new THREE.Vector2());
     if(dimensions.x!==w||dimensions.y!==h)renderer.setSize(w,h,false);
     aerial.aspect=aspect;aerial.updateProjectionMatrix();
@@ -555,7 +594,19 @@ export async function createWorld(canvas,progress,notify){
   function draw(time){
     if(drone){
       aerial.position.set(drone.x,drone.y,drone.z);
-      aerial.rotation.set(drone.pitch,drone.yaw,drone.roll,'YXZ');
+      if(aerial.fov!==drone.fov){aerial.fov=drone.fov;aerial.updateProjectionMatrix()}
+      aerial.rotation.set(drone.pitch,drone.yaw,drone.stable?0:drone.roll,'YXZ');
+      if(!quad)quad=makeQuad();
+      quad.root.visible=drone.third&&!drone.recordWidth;
+      if(quad.root.visible){
+        const s=Math.sin(drone.yaw),c=Math.cos(drone.yaw);
+        const back=drone.fov<45?4.6:2.75;
+        aerial.translateZ(back);aerial.translateY(back*.115);
+        aerial.position.y=Math.max(.25,aerial.position.y);
+        quad.root.position.set(drone.x,drone.y+.012*Math.sin(time*.005),drone.z);
+        quad.root.rotation.set((s*drone.vx+c*drone.vz)*.006,drone.yaw,drone.roll*3.2,'YXZ');
+        for(const {rotor,sign} of quad.rotors)rotor.rotation.y=sign*time*.081;
+      }
       if(actor)actor.visible=false;
     }else if(!cover && camera===eye){
       const {x,z,yaw,pitch,air,speed,seated,floor}=player;
@@ -566,8 +617,11 @@ export async function createWorld(canvas,progress,notify){
       if(rides.active){
         const cam=rides.camera(yaw);
         eye.position.set(cam.x,cam.y,cam.z);
-        eye.rotation.set(pitch+cam.pitch,cam.yaw,0,'YXZ');
-      }else if(third && !overview && !player.deck){
+        const hit=rides.active.impact;
+        const age=hit?(time-hit.at)/440:1;
+        const kick=!reduced&&age>=0&&age<1?hit.strength*(1-age)**2:0;
+        eye.rotation.set(pitch+cam.pitch+kick*.08*Math.sin(age*24),cam.yaw,kick*.034*Math.sin(age*19),'YXZ');
+      }else if(actor && third && !overview && !player.deck){
         const s=Math.sin(yaw),c=Math.cos(yaw);
         const limit=terrain.cameraRange(x,z,player.eye,s,c);
         // Pull in immediately at a wall, ease back out past a column.
@@ -603,6 +657,7 @@ export async function createWorld(canvas,progress,notify){
     }
     detailRange(camera);updateCrowd(camera);
     renderer.render(scene,camera);
+    if(drone){drone.frameAt=time;drone.capture?.(time)}
     if(pending.length<2){
       const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
       if(fence){pending.push(fence);gl.flush()}
@@ -732,9 +787,10 @@ export async function createWorld(canvas,progress,notify){
     },
     setLighting(mode){applyClimate(mode);dirty=true},
     toggleTime(){setNight(!dark);draw(performance.now());return dark},
+    resizeFlight:resize,
     fly(state){
-      drone=state;
-      camera=drone?aerial:overview===16?plan:eye;
+      drone=state;if(quad)quad.root.visible=false;
+      camera=drone?aerial:overview===16?plan:eye;resize();
       dirty=true;
     },
     get overview(){return overview},get third(){return third},

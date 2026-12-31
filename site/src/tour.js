@@ -49,6 +49,7 @@ export const places = [
 export const airborne = new Set([1,4,16]);
 export const goals = [9,11,12];
 export function locate(x,y,z) {
+  if(x< -75||x>151||z< -110||z>198||(x>53&&z< -32))return 0;
   if(inParking(x,z))return 48;
   const place=coastLocation(x,z);if(place)return place;
   const garden=gardenAt(x,z);if(garden)return garden.id;

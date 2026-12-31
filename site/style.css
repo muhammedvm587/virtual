@@ -393,3 +393,22 @@ progress::-webkit-progress-bar{background:#fff3}progress::-webkit-progress-value
 #lift button{min-height:54px;min-width:68px}
 #flight button:active,#flight button[aria-pressed=true]{background:#ffce83;color:#142927}
 @media(max-width:390px){#telemetry{font-size:11px;padding:12px 6px}}
+
+#camera-tools,#camera-panel,#film-note{position:absolute;left:50%;transform:translateX(-50%);top:max(13px,env(safe-area-inset-top));pointer-events:auto}
+#camera-tools{display:flex;gap:6px;width:max-content}
+#flight #film{color:#ffd3c8}
+#flight #film.recording{background:#a9242e;color:white}
+#camera-panel:not([hidden]){top:62px;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;max-height:calc(100% - 74px);overflow:auto;width:min(95vw,444px);background:#10272ef5;padding:16px;border-radius:16px;z-index:7}
+#camera-panel label{color:white;font-size:12px}
+#camera-panel select{display:block;background:#254047;color:white;padding:7px;width:100%;border:1px solid #537277;border-radius:7px}
+#camera-panel input{width:auto}
+#camera-panel small{grid-column:1/-1;line-height:1.4}
+#flight:has(#gridlines:checked):before{content:'';position:absolute;inset:33.33%;box-shadow:0 0 0 1px #ffffff75}
+#film-note{top:65px;background:#10272edb;border-radius:9px;font-size:12px;padding:7px 12px;text-align:center}
+#film-note:empty{display:none}
+#last-film:not([hidden]){display:block;padding:10px;color:#ffda94}
+@media(max-width:980px){#camera-tools{top:max(62px,calc(env(safe-area-inset-top) + 48px))}#camera-panel:not([hidden]){top:108px;max-height:calc(100% - 118px)}#film-note{top:107px}#flight #camera-tools button{font-size:12px;padding:9px 12px}}
+@media(max-width:1140px){#camera-tools{top:max(62px,calc(env(safe-area-inset-top) + 48px))}#camera-panel:not([hidden]){top:108px;max-height:calc(100% - 118px)}#film-note{top:107px}}
+@media(max-width:380px){#flight #camera-tools button{padding:9px 7px}#camera-tools{gap:3px}}
+#app.flying #camera-panel{pointer-events:auto}
+#camera-panel label,#camera-panel select,#camera-panel input{pointer-events:auto}

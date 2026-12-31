@@ -15,7 +15,14 @@ for(const line of roads)for(let i=1;i<line.length;i++){
 assert(!localDrive(11,36,1,1));
 assert(!coastWalk(11,36));
 assert(!terrain.inPond(0,190));
-assert(!canDrive(0,210));
+for(const [x,z] of [[0,210],[-120,70],[86,-43],[200,50],[-53,-121],[108,211]]){
+ assert(canDrive(x,z,2,4));
+ const end=terrain.move(x,z,2,2);
+ assert(Math.hypot(end.x-x-2,end.z-z-2)<.001);
+}
+assert(!canDrive(1801,1));
+assert(!canDrive(3.2,0,1,1));
+assert(!canDrive(0,-48,2,4));
 assert(!canDrive(24,22));
 assert(!canDrive(53,22));
 assert(terrain.inPond(24,22));

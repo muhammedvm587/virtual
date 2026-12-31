@@ -568,7 +568,7 @@ export function addRides(scene,campus,extras) {
       v.x=position.x;v.z=position.z;v.yaw=position.yaw;v.speed=position.speed||0;
       place(v);
     }
-    active=v;
+    active=v;v.impact=null;v.rebound=0;
     v.owner=position?.owner || self;
     v.occupied=false;
     occupant(v,outfit);
@@ -602,6 +602,10 @@ export function addRides(scene,campus,extras) {
     return null;
   }
   function move(v,dt,throttle,turn) {
+    if(v.rebound>0){
+      v.rebound-=dt;
+      throttle=0;
+    }
     const bike=v.type==='Bike';
     const top=v.boosting?v.boostSpeed:v.maxSpeed;
     const target=throttle*(throttle>0?top:v.heavy?2.9:4.1);
@@ -652,10 +656,21 @@ export function addRides(scene,campus,extras) {
       v.speed*=Math.exp(-.28*dt);
       return true;
     }
-    const kerb=fit || (onRoad(v.x,v.z)?roadFit(tx,tz,v.box.w,v.box.d):null);
+    const kerb=fit;
     if(kerb && slide(kerb.x,kerb.z))return;
     if(Math.abs(dx)>Math.abs(dz)?slide(tx,v.z):slide(v.x,tz))return;
-    v.speed=0;
+    const speed=Math.abs(v.speed),now=performance.now();
+    const person=p=>blocksPerson(p,tx,tz,v.box.w,v.box.d,v);
+    if(v.race||speed<3.3||v.rebound>0||walking.some(person)||pedestrians.some(person)){
+      v.speed=0;return;
+    }
+    if(!v.impact||now-v.impact.at>900){
+      const vehicle=overlaps(tx,tz,v.box.w,v.box.d,v);
+      v.impact={at:now,vehicle,kmh:Math.round(speed*3.6),strength:Math.min(1,speed/21)};
+      v.rebound=.32;
+      // Subsequent physics substeps check the retreat just like normal travel.
+      v.speed=-Math.sign(v.speed)*Math.min(4,speed*(v.heavy?.11:.2));
+    }else v.speed=0;
   }
   function step(dt,keys,stick={x:0,z:0},boost=false) {
     if(!active)return;
@@ -688,7 +703,19 @@ export function addRides(scene,campus,extras) {
   }
   function exit(){
     if(active?.race)return null;
-    const location=beside(active);
+    let location=beside(active);
+    // A tightly parked vehicle can have all four door positions occupied.
+    if(!location&&active){
+      const v=active;
+      for(let r=1;r<=6&&!location;r+=.5)for(let i=0;i<24;i++){
+        const theta=i*Math.PI/12,dx=Math.sin(theta),dz=Math.cos(theta);
+        const x=v.x+dx*(v.box.w/2+r),z=v.z+dz*(v.box.d/2+r);
+        if(!free(v,x,z,.7,.7)||overlaps(x,z,.7,.7))continue;
+        let clear=true;
+        for(let k=1;k<12;k++)if(!canDrive(v.x+(x-v.x)*k/12,v.z+(z-v.z)*k/12,.45,.45)){clear=false;break}
+        if(clear){location={x,z,yaw:theta,floor:roadHeight};break}
+      }
+    }
     if(!location)return null;
     active.speed=0;active.boosting=false;
     active.owner=null;

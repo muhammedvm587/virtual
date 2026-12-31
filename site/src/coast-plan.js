@@ -10,7 +10,9 @@ export const houses=[
  ['mart',[[61,78],[68,78],[69,88],[62,88]]],
  [1101524509,[[91,131],[147,124],[148,135],[100,141],[102,157],[140,153],[139,138],[147,137],[149,162],[96,168]]]
 ];
-export const ships=[],boats=[],seaBounds={half:151,end:199};
+// Leave a margin at the physical edge of the 3.6 km terrain.
+export const worldLimit=1790;
+export const ships=[],boats=[],seaBounds={half:worldLimit,end:worldLimit};
 export const seaFit=()=>false,shipPier=()=>false,onPier=()=>false,seaWater=()=>false,berth=()=>null;
 export const coastStops=[
  {id:49,name:'Seethi Sahib School',x:120,z:119,yaw:3.02,hint:'The school faces the parking ground.'},
@@ -52,7 +54,7 @@ export function coastRoad(x,z){
  return false;
 }
 export function localDrive(x,z,a,b){
- if(z+b>=198||Math.abs(x)+a>=150)return false;
+ if(Math.abs(z)+b>worldLimit||Math.abs(x)+a>worldLimit)return false;
  for(const p of blocks){
   if(x+a<p.l||x-a>p.r||z+b<p.t||z-b>p.b)continue;
   if(inside(x,z,p.poly))return false;

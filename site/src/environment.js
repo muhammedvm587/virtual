@@ -75,6 +75,19 @@ function step(swim,deck){
  g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(swim?.2:.35,t+.012);
  g.gain.exponentialRampToValueAtTime(.001,t+(swim?.4:.16));source.start(t,Math.random());source.stop(t+.45);
 }
+export function crashSound(strength){
+ if(!prefs.effects||!ctx||!master||!buffer||ctx.state!=='running')return;
+ const t=ctx.currentTime;
+ for(const [hz,level,duration] of [[145,.92,.34],[1360,.26,.17]]){
+  const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),g=gain(master);
+  src.buffer=buffer;filter.type='bandpass';filter.frequency.value=hz;
+  src.connect(filter).connect(g);
+  g.gain.setValueAtTime(.001,t);
+  g.gain.exponentialRampToValueAtTime(level*strength,t+.006);
+  g.gain.exponentialRampToValueAtTime(.001,t+duration);
+  src.start(t,.3);src.stop(t+duration+.02);
+ }
+}
 export function hush(){if(master)master.gain.setTargetAtTime(0,ctx.currentTime,.035)}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hush()});
 export function listen(ms,player,ride,weather,playing,fleet){

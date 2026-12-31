@@ -17,6 +17,18 @@ export function createMinimap(canvas,background){
     const key=(me.floor>=3.9?'1':'0')+[me,...others,...fleet].map(p=>[p.x.toFixed(1),p.z.toFixed(1),(p.yaw||0).toFixed(1)]).join();
     if(key===last)return;
     last=key;
+    if(me.x< -75||me.x>151||me.z< -110||me.z>198||(me.x>53&&me.z< -32)){
+      ctx.save();
+      ctx.fillStyle='#153437';ctx.fillRect(0,0,w,h);
+      ctx.textAlign='center';ctx.fillStyle='#fff';ctx.font='bold 30px Arial';
+      ctx.fillText('Main gate',165,70);
+      ctx.fillText(Math.round(Math.hypot(me.x,me.z-6))+' m',165,404);
+      ctx.translate(165,225);
+      ctx.rotate(Math.atan2(-me.x,me.z-6)+me.yaw);
+      ctx.fillStyle='#ffce80';ctx.beginPath();ctx.moveTo(0,-102);
+      ctx.lineTo(68,65);ctx.lineTo(0,31);ctx.lineTo(-68,65);ctx.closePath();
+      ctx.fill();ctx.restore();return;
+    }
     if(me.z>9||me.x>62){
       ctx.save();ctx.fillStyle='#677e52';ctx.fillRect(0,0,w,h);
       ctx.translate(165,225);ctx.scale(1.7,1.7);ctx.translate(-me.x,-me.z);

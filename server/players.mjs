@@ -62,7 +62,7 @@ async function readUpdate(request) {
   if (!name || [...name].length > 28 || !outfits.has(outfit) || !poses.has(pose)) {
     return fail(400, 'Invalid name, outfit or pose.');
   }
-  if (!inside(x, -seaBounds.half, seaBounds.half) || !inside(y, -8, 18) || !inside(z, -110, seaBounds.end)
+  if (!inside(x, -seaBounds.half, seaBounds.half) || !inside(y, -8, 18) || !inside(z, -seaBounds.end, seaBounds.end)
       || !inside(speed, -40, 40) || !Number.isFinite(yaw)) {
     return fail(400, 'Invalid player position.');
   }
