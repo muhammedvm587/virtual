@@ -512,7 +512,7 @@ export function remoteCrowd(scene){
       transformed.x+=.008*sin(campusClock*2.+motion.y)*smoothstep(.87,1.7,position.y);
     `);
   };
-  function make(outfit,pose){
+  function make(outfit,pose,far){
     const model=build(outfit,true,outfit==='student'?1:0);
     posePerson(model,{sitting:pose==='sit',swimming:pose==='swim',time:0});
     model.updateMatrixWorld(true);
@@ -523,7 +523,8 @@ export function remoteCrowd(scene){
     // Collapse sub-pixel detail on faces and clothing for the distant tier.
     const points=geometry.attributes.position,remap=[],cells=new Map(),indices=[];
     for(let i=0;i<points.count;i++){
-      const key=[points.getX(i),points.getY(i),points.getZ(i)].map(v=>Math.round(v*23)).join('/');
+      const res=far?10:23;
+      const key=(Math.round(points.getX(i)*res)*256+Math.round(points.getY(i)*res))*256+Math.round(points.getZ(i)*res);
       if(!cells.has(key))cells.set(key,i);
       remap.push(cells.get(key));
     }
@@ -545,11 +546,11 @@ export function remoteCrowd(scene){
       clock.value=time*.001;
       for(const m of batches.values())m.count=0;
     },
-    add(g){
+    add(g,far=false){
       const p=g.state,pose=p.pose==='sit'||p.pose==='swim'?p.pose:'stand';
-      const key=p.outfit+pose;
+      const key=p.outfit+pose+(far?'Far':'');
       let m=batches.get(key);
-      if(!m){m=make(p.outfit,pose);batches.set(key,m)}
+      if(!m){m=make(p.outfit,pose,far);batches.set(key,m)}
       const index=m.count++;
       dummy.position.set(g.x,g.y,g.z);
       dummy.rotation.set(0,g.yaw+Math.PI,0);dummy.updateMatrix();

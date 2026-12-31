@@ -5,6 +5,8 @@ import * as T from 'three';
 const mobile=matchMedia('(pointer:coarse)').matches;
 const first='Adil Rayyan Anas Yasin Hamza Nabeel Faris Zaid Rahim Shamil Ilyas Sameer Junaid Ameen Ashraf Noufal Saif Haris Yusuf Bilal Zayan Imran Salman Nihal Rashid Irfan Rafi Basil Faiz Rayan Hasan Faisal Umar Nizar Niyas Rameez Aadil Adnan Arif Hashim Sadiq Rafeeq Jamal Ismail Siraj Rihan Afsal Anwar Rizwan Fawaz'.split(' ');
 const titles={shaikh:'Shaikh ',usthad:'Usthad '};
+const measure=document.createElement('canvas').getContext('2d');
+measure.font='600 31px "Segoe UI",Arial,sans-serif';
 function badge(title,live){
   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
   const font='600 31px "Segoe UI",Arial,sans-serif';
@@ -58,7 +60,6 @@ export function nameplates(scene){
       if(depth<.45 || depth>(tag.live?54:mobile?6:13))continue;
       anchor.applyMatrix4(camera.projectionMatrix);
       if(Math.abs(anchor.x)>1.18 || Math.abs(anchor.y)>1.08)continue;
-      if(!tag.mesh){tag.mesh=badge(tag.title,tag.live);layer.add(tag.mesh)}
       tag.depth=depth;tag.x=anchor.x*innerWidth/2;tag.y=anchor.y*innerHeight/2;
       entries.push(tag);
     }
@@ -67,14 +68,17 @@ export function nameplates(scene){
     entries.sort((a,b)=>Number(b.live)-Number(a.live)||a.depth-b.depth);
     const used=[];
     for(const tag of entries){
-      const m=tag.mesh, h=tag.live?Math.max(20,29-tag.depth*.32):mobile?15:Math.max(16,24-tag.depth*.64);
-      const width=h*m.userData.ratio;
+      if(mobile&&used.length>=14)break;
+      const h=tag.live?Math.max(20,29-tag.depth*.32):mobile?15:Math.max(16,24-tag.depth*.64);
+      tag.ratio??=Math.min(466,Math.ceil(measure.measureText(tag.title).width)+68)/60;
+      const width=h*tag.ratio;
       let lift=0;
       while(lift<=2*h && used.some(o=>Math.abs(tag.x-o.x)<(width+o.width)*.5+2 &&
         Math.abs(tag.y+lift-o.y)<h+2))lift+=h+3;
       if(lift>2*h || (!tag.live && lift>h+4))continue;
       used.push({x:tag.x,y:tag.y+lift,width});
-      const scale=unit*tag.depth;
+      if(!tag.mesh){tag.mesh=badge(tag.title,tag.live);layer.add(tag.mesh)}
+      const m=tag.mesh,scale=unit*tag.depth;
       m.position.copy(tag.position);m.position.y+=lift*scale;
       m.scale.set(width*scale,h*scale,1);m.visible=true;
     }

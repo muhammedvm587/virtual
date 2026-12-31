@@ -755,17 +755,19 @@ export function addRides(scene,campus,extras) {
 
   // Smooth nearby network updates over a few frames, including across the
   // ±pi seam. Large jumps and newly parked poses are authoritative instantly.
+  let lastRows,rowIndex;
   function sync(rows,myId,dt=1/60){
     self=myId||null;
     if(!Array.isArray(rows))return false;
     let changed=false;
+    if(rows!==lastRows){lastRows=rows;rowIndex=new Map(rows.map(row=>[row.id,row]))}
     const blend=1-Math.exp(-16*Math.max(0,dt));
     for(const v of vehicles){
       if(v===active){
         if(self)v.owner=self;
         continue;
       }
-      const row=rows.find(item=>item.id===v.id);
+      const row=rowIndex.get(v.id);
       const owner=row?.owner||null,occupied=!!owner && owner!==self;
       const outfit=occupied?(row.outfit||'visitor'):null;
       if(v.owner!==owner || v.outfit!==outfit){
@@ -777,8 +779,23 @@ export function addRides(scene,campus,extras) {
       const turn=Math.atan2(Math.sin(angle),Math.cos(angle));
       const distance=Math.hypot(dx,dz);
       v.speed=occupied?row.speed:0;
-      if(distance<1e-7 && Math.abs(turn)<1e-7)continue;
+      if(distance<1e-7 && Math.abs(turn)<1e-7){
+        if(v.ship&&occupied)v.elapsed=Math.min(.55,(v.elapsed||0)+dt);
+        continue;
+      }
       let t=!occupied || distance>5 || (distance<.005 && Math.abs(turn)<.003)?1:blend;
+      // Spread a remote ship's motion across its observed update interval.
+      // Drop the interpolation immediately on docking, teleport or a long stall.
+      if(v.ship){
+        if(v.sample!==row){
+          v.span=Math.max(.1,Math.min(.55,v.elapsed||.24));
+          v.elapsed=0;v.remaining=v.span;v.sample=row;
+        }
+        v.elapsed+=dt;
+        if(occupied&&distance<14&&v.remaining>0){
+          t=Math.min(1,dt/v.remaining);v.remaining-=dt;
+        }
+      }
       // A shortcut between two valid samples can cut through a gatepost
       // when a remote player brakes and turns between network updates.
       if(t<1){

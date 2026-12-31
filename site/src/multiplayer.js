@@ -17,6 +17,7 @@ export function multiplayer(scene,rides,player,labels,notify,markDirty){
   let name='',outfit='',ownTag,lastGround,id='',lastTick=0,active=false,overhead=false;
   let timer,busy=false,parked=null,claiming=null,joined=false,vehicles=[],lastRoster='',lastSeen=0;
   const crowd=remoteCrowd(scene);
+  const fleetById=new Map(rides.vehicles.map(v=>[v.id,v]));
   const touch=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0;
   const detailLimit=touch?4:9;
   let nextDetail=0,positions=[],diners=[];
@@ -212,28 +213,31 @@ export function multiplayer(scene,rides,player,labels,notify,markDirty){
     let changed=!!(!parked && vehicles.length && rides.sync(vehicles,id,dt));
     const a=1-Math.exp(-dt*(guests.size>24?8:13));
     if(followDeck(player))changed=true;
+    const packed=touch&&guests.size>24&&!!(player.deck||rides.active?.ship);
     if(nextDetail<=time){
       nextDetail=time+360;
-      const rank=g=>Math.hypot(player.x-g.x,player.z-g.z)-(g.body?1.5:0)-(g.state.sipping?2:0);
-      const nearest=new Set([...guests.values()].filter(g=>!g.state.vehicle&&rank(g)<20)
+      if(!packed)for(const g of guests.values())g.rank=Math.hypot(player.x-g.x,player.z-g.z)-(g.body?1.5:0)-(g.state.sipping?2:0);
+      const rank=g=>g.rank;
+      const nearest=packed?null:new Set([...guests.values()].filter(g=>!g.state.vehicle&&rank(g)<20)
         .sort((l,r)=>rank(l)-rank(r)).slice(0,detailLimit));
       for(const g of guests.values()){
-        g.detail=nearest.has(g);
+        g.detail=!!nearest?.has(g);
         if(!g.detail&&g.body){discard(g.body);g.body=null;g.rendered=null;changed=true}
       }
     }
+    const sx=Math.sin(player.yaw),cz=Math.cos(player.yaw);
     let budget=1;
     crowd.begin(time);
     for(const g of guests.values()){
       const p=g.state,racing=p.vehicle?.startsWith('race-');
       if(g.racing && !racing)rides.removeGuest(p.id);
       g.racing=racing;
-      const v=!racing && p.vehicle && rides.vehicles.find(o=>o.id===p.vehicle);
+      const v=!racing && p.vehicle && fleetById.get(p.vehicle);
       if(v){
         if(g.body)g.body.visible=false;g.tag.visible=true;
         g.tag.position.set(v.x,v.ship?v.height+.52:v.heavy?v.height+.52:2.12,v.z);continue;
       }
-      const ship=p.deck&&rides.vehicles.find(v=>v.id===(p.deck[3]||'liner'));
+      const ship=p.deck&&fleetById.get(p.deck[3]||'liner');
       if(p.deck && ship){
         if(g.deckId!==ship.id)g.local=null;
         g.deckId=ship.id;
@@ -242,7 +246,7 @@ export function multiplayer(scene,rides,player,labels,notify,markDirty){
         q[0]=mix(q[0],p.deck[0],a);q[1]=mix(q[1],p.deck[1],a);
         q[2]+=shortest(p.deck[2]-q[2])*a;
         Object.assign(g,deckPose(ship,...q));
-        if(p.speed||ship.speed)changed=true;
+        if(p.speed||ship.speed||Math.abs(q[0]-p.deck[0])+Math.abs(q[1]-p.deck[1])>.002)changed=true;
       }else g.local=null;
       const diff=g.local?0:Math.hypot(g.x-p.x,g.y-p.y,g.z-p.z)+Math.abs(shortest(p.yaw-g.yaw));
       const blend=diff<.002?1:a;
@@ -256,7 +260,14 @@ export function multiplayer(scene,rides,player,labels,notify,markDirty){
         continue;
       }
       const d=Math.hypot(player.x-g.x,player.z-g.z);
-      g.tag.visible=!overhead && d>.46 && d<76;
+      const deck=player.deck;
+      // From inside a cabin only passengers beyond its open doorway can be seen.
+      let blocked=packed&&!!deck&&((g.x-player.x)*sx+(g.z-player.z)*cz)>1.5;
+      if(ship&&deck?.v===ship&&!ship.cruise&&deck.z< -19.5&&g.local[1]> -19.5){
+        const u=(-19.5-deck.z)/(g.local[1]-deck.z);
+        blocked=blocked||Math.abs(mix(deck.x,g.local[0],u))>2.28;
+      }
+      g.tag.visible=!overhead&&!blocked&&d>.46&&d<76;
       if(g.body)g.body.visible=g.tag.visible;
       if(!g.tag.visible)continue;
       if(g.detail&&!g.body&&budget>0){
@@ -265,7 +276,7 @@ export function multiplayer(scene,rides,player,labels,notify,markDirty){
       const swimming=p.pose==='swim',sitting=p.pose==='sit';
       g.tag.position.set(g.x,g.y+(sitting?1.45:1.9),g.z);
       if(diff>.001 || swimming || p.speed)changed=true;
-      if(!g.body){crowd.add(g);continue}
+      if(!g.body){crowd.add(g,packed&&d>9);continue}
       g.body.position.set(g.x,g.y,g.z);g.body.rotation.y=g.yaw+Math.PI;
       const idleFrame=d<26 && time-(g.idleAt??0)>(d<10?40:85);
       if(idleFrame){g.idleAt=time;changed=true}
