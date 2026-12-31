@@ -1,4 +1,5 @@
 import {pondBounds,pondGarden,pondEntry,stairEnd,stepSurface} from './pond-layout.js';
+import {coastWalk,coastRoad} from './coast-plan.js';
 import {onRoad,roadHeight,parking,inParking,gardenAt,serviceBays} from './roads.js';
 
 // The GLB is batched by material. Keep the architecture in Blender metres,
@@ -304,6 +305,10 @@ export class CampusCollision {
       return pondEntry.swimFloor;
     }
     const n = -z;
+    if(coastWalk(x,z)){
+      if(Math.abs(x)<1.8&&z>=177)return z<177.35 ? .09 : z<177.63 ? .19 : z<177.92 ? .29 : .36;
+      return coastRoad(x,z)||onRoad(x,z) ? roadHeight : 0;
+    }
     let ground = onRoad(x,z) ? roadHeight : 0;
     for (const s of this.surfaces.get(key(x,n)) || empty) {
       if (s.high <= ground || s.high > feetY+1.25) continue;
@@ -335,7 +340,7 @@ export class CampusCollision {
     const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))/.085));
     const tryStep = (tx, tz) => {
       const n = -tz;
-      if (!onRoad(tx,tz)&&!inParking(tx,tz)&&!gardenAt(tx,tz)) {
+      if (!onRoad(tx,tz)&&!inParking(tx,tz)&&!gardenAt(tx,tz)&&!coastWalk(tx,tz)) {
         if (tx < -45.6 || tx > 50.6 || n > 100.6) return false;
         if (n < -9.4) {
           const garden=tx>=pondGarden.west && tx<=pondGarden.east;

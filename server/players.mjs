@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { createQuiz } from './quiz.mjs';
-import { fleet } from '../site/src/roads.js';
+import {boats,seaFit} from '../site/src/coast-plan.js';
+const allowed=(id,x,z)=>boats.some(v=>v.id===id)?seaFit(x,z,0,0):canDrive(x,z);
+import { allRides as fleet } from '../site/src/roads.js';
 import { canDrive } from '../site/src/drive-zone.js';
 import { visitors } from '../site/src/visitors.js';
 import { validDrive, extents } from '../site/src/drive-rules.js';
@@ -51,7 +53,7 @@ async function readUpdate(request) {
   // position in the ordinary fleet.
   const parked = raceVehicle(data.parked?.id) ? null : data.parked;
   if (parked != null && (!vehicleIds.has(parked.id) || !Number.isFinite(parked.yaw)
-      || !Number.isFinite(parked.x) || !Number.isFinite(parked.z) || !canDrive(parked.x, parked.z))) {
+      || !Number.isFinite(parked.x) || !Number.isFinite(parked.z) || !allowed(parked.id,parked.x, parked.z))) {
     return fail(400, 'Invalid parking location.');
   }
   if (data.leave === true) return { token, parked, leave: true };
@@ -60,12 +62,12 @@ async function readUpdate(request) {
   if (!name || [...name].length > 28 || !outfits.has(outfit) || !poses.has(pose)) {
     return fail(400, 'Invalid name, outfit or pose.');
   }
-  if (!inside(x, -105, 105) || !inside(y, -8, 18) || !inside(z, -110, 75)
+  if (!inside(x, -156, 156) || !inside(y, -8, 18) || !inside(z, -110, 270)
       || !inside(speed, -40, 40) || !Number.isFinite(yaw)) {
     return fail(400, 'Invalid player position.');
   }
   if (!raceVehicle(vehicle) &&
-      (vehicle === null ? pose === 'ride' : pose !== 'ride' || !vehicleIds.has(vehicle) || !canDrive(x, z))) {
+      (vehicle === null ? pose === 'ride' : pose !== 'ride' || !vehicleIds.has(vehicle) || !allowed(vehicle,x, z))) {
     return fail(400, 'Invalid ride.');
   }
   const chaya = data.chaya === true && !vehicle && pose !== 'swim';
@@ -115,6 +117,7 @@ export function localPlayers(site,room="",cloud=null) {
     // Do not let an abandoned bus close the entrance. Only return it to
     // its own bay when that bay is unoccupied. Never move a driven vehicle.
     const home=fleet.find(v=>v.id===vehicle.id);
+    if(home?.boat)Object.assign(vehicle,{x:home.x,z:home.z,yaw:home.yaw});
     if(home){
       const {w,d}=extents(home,vehicle.yaw);
       if(Math.abs(vehicle.x)<w/2+3 && (Math.abs(vehicle.z-2.5)<d/2+3 || Math.abs(vehicle.z+25)<d/2+.75)){
@@ -245,15 +248,15 @@ export function localPlayers(site,room="",cloud=null) {
   update.restore=data=>{
     if(!data)return;
     fleetAt=data.fleetAt||0;
-    if(data.parkingVersion===1)for(const v of data.vehicles||[])if(fleetState.has(v.id))Object.assign(fleetState.get(v.id),v);
+    if(data.parkingVersion>=2)for(const v of data.vehicles||[])if(fleetState.has(v.id))Object.assign(fleetState.get(v.id),v);
     races.restore(data.winners);
   };
-  update.saved=()=>({parkingVersion:1,fleetAt,vehicles:[...fleetState.values()].map(({id,x,z,yaw})=>({id,x,z,yaw})),winners:races.saved()});
+  update.saved=()=>({parkingVersion:2,fleetAt,vehicles:[...fleetState.values()].map(({id,x,z,yaw})=>({id,x,z,yaw})),winners:races.saved()});
   update.view=()=>({players:Array.from(sessions.values(),s=>races.view(s.player)),vehicles:[...fleetState.values()]});
-  update.snapshot=()=>({parkingVersion:1,fleetAt,sessions:[...sessions],fleet:[...fleetState],race:races.snapshot()});
+  update.snapshot=()=>({parkingVersion:2,fleetAt,sessions:[...sessions],fleet:[...fleetState],race:races.snapshot()});
   update.resume=data=>{
     fleetAt=data.fleetAt||0;
-    for(const [id,v] of data.fleet)if(data.parkingVersion===1||v.owner)fleetState.set(id,v);
+    for(const [id,v] of data.fleet)if(data.parkingVersion>=2||v.owner)fleetState.set(id,v);
     races.resume(data.race);
     for(const [token,s] of data.sessions){
       sessions.set(token,s);

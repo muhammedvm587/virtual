@@ -1,8 +1,10 @@
 import {districtAt} from './districts.js';
 import {spots} from './quiz-spots.js';
 import {roomAt} from './relocation.js';
+import {boats,coastStops,coastLocation} from './coast-plan.js';
 import {fleet,onRoad,inParking,gardenAt,gardens} from './roads.js';
 export const pickups=new Map(fleet.map((v,i)=>[i<6?[20,21,25,26,27,28][i]:i>=15?46+i-15:34+i-6,v]));
+for(const [i,v] of boats.entries())pickups.set(54+i,v);
 // Entries 1–16 match the original Blender cameras.
 export const places = [
   ['Campus overview','The blue gate, college and west wing surround the open convocation ground.'],
@@ -39,11 +41,15 @@ export const places = [
   ...spots.map(s=>[s.label,'Press K or tap Quiz. Each new correct answer earns 10 game coins.']),
   ...fleet.slice(15).map(v=>[v.label,'Find this truck in row B of West parking.']),
   ['West parking','Cars and bikes are in row A. Buses and trucks are in row B. Take the centre lane to the main road.'],
-  ...gardens.map(g=>[g.name,g.hint])
+  ...gardens.map(g=>[g.name,g.hint]),
+  ...coastStops.map(g=>[g.name,g.hint]),
+  ...boats.map(v=>[v.label,'Press R or tap Ride to sail. Dock to return to the pier.']),
+  ['Coast loop','Follow the two-lane road to the beach or take the middle shortcut.']
 ];
 export const airborne = new Set([1,4,16]);
 export const goals = [9,11,12];
 export function locate(x,y,z) {
+  const place=coastLocation(x,z);if(place)return place;
   if(inParking(x,z))return 48;
   const garden=gardenAt(x,z);if(garden)return garden.id;
   if(z>1 && onRoad(x,z)){

@@ -120,7 +120,7 @@ export function multiplayer(scene,rides,player,labels,notify,markDirty){
       const authoritative=vehicles.find(o=>o.id===v.id);
       if(authoritative?.owner!==id || (previous && previous!==id)){
         const pos=rides.exit()||{x:0,z:8.3,yaw:0};
-        player.spawn(pos.x,pos.z,.04,pos.yaw,-.12);
+        player.spawn(pos.x,pos.z,pos.floor??.04,pos.yaw,-.12);
         document.getElementById('app').classList.remove('riding');
         redraw=true;
         notify('Your ride ended while reconnecting. Choose a free vehicle in Places.');

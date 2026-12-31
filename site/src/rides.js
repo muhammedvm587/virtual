@@ -2,6 +2,8 @@ import * as T from 'three';
 import { createPerson, posePerson } from './people.js';
 import { movement } from './tour.js';
 import { parking,serviceBays,fleet,lapLength,roadPoint,roadHeight,roadFit,onRoad,raceColors,raceSpeeds,coastDeceleration } from './roads.js';
+import {boats,berth,seaFit} from './coast-plan.js';
+import {boatBody} from './coast.js';
 import { canDrive } from './drive-zone.js';
 import { extents,blocksPerson } from './drive-rules.js';
 import {transportBody,transportRider} from './transport.js';
@@ -13,6 +15,7 @@ const {clamp}=T.MathUtils;
 function rider(outfit,v) {
   const body=createPerson(outfit);
   posePerson(body,{sitting:true});
+  if(v.boat){body.position.set(0,.31,-.5);return body}
   if(v.heavy)return transportRider(body,v);
   if(v.type==='Car'){
     body.position.set(-.36,.132,.025);
@@ -180,7 +183,8 @@ function buildLoop(scene) {
     if(z<11 && x>-55 && x<59)continue;
     for(const side of [-1,1]){
       const offset=side*(width+.74),u=x+nx*offset,v=z+nz*offset;
-      if(u>=parking.left&&u<=parking.right&&v>9&&v<47)continue;
+      if(v>58 && Math.abs(u)<75)continue;
+      if(u>=parking.left&&u<=parking.right&&v>9&&v<49)continue;
       poles.push([u,.37,v,.11,1.03,.11,0xe5dfcc]);
       reflectors.push([u,.737,v,.119,.127,.119,side>0?amber:0xf39776]);
       if(i%4===0 && side===1){
@@ -192,6 +196,7 @@ function buildLoop(scene) {
       // Leave space above the garden and the mosque. Plant in loose groups
       // behind the path, so the chase camera can see past the road edge.
       const q=side*(width+4.25+random()*2.9),sx=x+nx*q,sz=z+nz*q;
+      if(sz>58 && Math.abs(sx)<75)continue;
       if(sx>-76&&sx<73&&sz>9&&sz<49)continue;
       if(sx>-23 && sx<51 && sz<40)continue;
       const s=1.5+random()*1.52;
@@ -361,15 +366,15 @@ function addParking(scene){
   ctx.fillStyle='#dbe1db';
   ctx.font='bold 1.1px Arial';ctx.textAlign='center';
   fleet.forEach((v,i)=>{
-    const width=v.heavy?4.98:3.8,depth=v.heavy?10:6.5;
+    const width=v.heavy?4.24:3.8,depth=v.heavy?10:6.5;
     ctx.lineWidth=.09;ctx.strokeStyle='#e5e6d8';
     ctx.strokeRect(v.x-width/2,v.z-depth/2,width,depth);
     ctx.fillText((v.heavy?'B':'A')+(v.heavy?i-7:i+1),v.x,v.heavy?33.35:20.65);
   });
   ctx.fillStyle='#f7c460';
   for(let x=-71;x<-20;x+=4)ctx.fillRect(x,26.8,2,.14);
-  for(const x of [-50,-42]){
-    ctx.save();ctx.translate(x,16);if(x===-42)ctx.rotate(Math.PI);
+  for(const x of [-48,-44]){
+    ctx.save();ctx.translate(x,16);if(x===-44)ctx.rotate(Math.PI);
     ctx.fillRect(-.15,-1,.30,4);ctx.beginPath();ctx.moveTo(-1,-1);ctx.lineTo(0,-3);
     ctx.lineTo(1,-1);ctx.fill();ctx.restore();
   }
@@ -377,13 +382,15 @@ function addParking(scene){
   const pad=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshLambertMaterial({map:mat}));
   pad.rotation.x=-Math.PI/2;pad.position.set((left+right)/2,roadHeight+.001,(front+back)/2);
   pad.receiveShadow=true;pad.name='West parking';scene.add(pad);
+  const walk=new T.Mesh(new T.BoxGeometry(4,.035,39.75),new T.MeshLambertMaterial({color:0xb6a48d}));
+  walk.position.set(-17,.019,29.125);scene.add(walk);
   const panel=document.createElement('canvas');panel.width=768;panel.height=192;
   const p=panel.getContext('2d');p.fillStyle='#0b3c45';p.fillRect(0,0,768,192);
   p.fillStyle='#ffd586';p.font='bold 132px Arial';p.fillText('P',28,143);
   p.fillStyle='white';p.font='bold 66px Arial';p.fillText('WEST PARKING',154,88);
   p.font='33px Arial';p.fillText('A   Cars & bikes       B   Buses & trucks',155,148);
   const tex=new T.CanvasTexture(panel);tex.colorSpace=T.SRGBColorSpace;
-  for(const [x,z,angle] of [[-46,46.7,Math.PI]]){
+  for(const [x,z,angle] of [[-33,46.7,0]]){
     const sign=new T.Mesh(new T.PlaneGeometry(5.6,1.4),new T.MeshBasicMaterial({map:tex,side:T.DoubleSide}));
     sign.rotation.y=angle;sign.position.set(x,2.4,z);scene.add(sign);
     for(const dx of [-2.35,2.35]){
@@ -415,8 +422,10 @@ export function addRides(scene,campus,extras) {
     const model=campus.getObjectByName(name);
     if(model){model.position.set(x,roadHeight,z);model.updateMatrix()}
   }
-  for(const x of [-48.35,-43.65])extras.push({x,z:46.7,w:.1,d:.1,minY:0,maxY:2.1});
+  for(const x of [-35.35,-30.65])extras.push({x,z:46.7,w:.1,d:.1,minY:0,maxY:2.1});
   buildLoop(scene);
+  const apron=new T.Mesh(new T.BoxGeometry(14,.04,2.18),new T.MeshLambertMaterial({color:0x42484c}));
+  apron.position.set(0,.02,1.57);scene.add(apron);
   addParking(scene);
   function place(v) {
     const {x,z,yaw}=v;
@@ -428,15 +437,15 @@ export function addRides(scene,campus,extras) {
   }
   function createRide(spec){
     const large=spec.heavy && transportBody(campus,spec);
-    const bike=spec.type==='Bike',body=large?large.body:templates[spec.type].clone();
+    const bike=spec.type==='Bike',body=spec.boat?boatBody(spec):large?large.body:templates[spec.type].clone();
     body.name='Ride • '+spec.label;
     body.rotation.set(0,0,0);body.scale.setScalar(1);
     body.matrixAutoUpdate=true;
-    if(!large){customize(body,spec);finishVehicle(body,spec)}
+    if(!large&&!spec.boat){customize(body,spec);finishVehicle(body,spec)}
     scene.add(body);
     const box={dynamic:true,minY:0,maxY:large?spec.height:bike?1.28:spec.id==='suv'?1.86:1.58};
     const v={...spec,box,body,speed:0,boosting:false,owner:null,occupied:false,
-      roll:large?large.roll:details(body,bike),distance:0,riders:new Map()};
+      roll:spec.boat?()=>{}:large?large.roll:details(body,bike),distance:0,riders:new Map()};
     place(v);
     return v;
   }
@@ -446,6 +455,9 @@ export function addRides(scene,campus,extras) {
     extras.push(v.box);vehicles.push(v);
   }
 
+  for(const spec of boats){
+    const v=createRide(spec);vehicles.push(v);extras.push(v.box);
+  }
   // Never reparent an avatar between two occupied vehicles. The same outfit
   // may be worn simultaneously by several guests in a shared session.
   function occupant(v,outfit){
@@ -562,7 +574,7 @@ export function addRides(scene,campus,extras) {
       Math.abs(z-v.z)<(d+v.box.d)/2+.055);
   }
   function free(v,x,z,w,d){
-    return canDrive(x,z,w,d) && !overlaps(x,z,w,d,v) &&
+    return (v.boat?seaFit:canDrive)(x,z,w,d) && !overlaps(x,z,w,d,v) &&
       !walking.some(p=>blocksPerson(p,x,z,w,d,v)) && !pedestrians.some(p=>blocksPerson(p,x,z,w,d,v));
   }
   function pivot(v,w,d){
@@ -593,10 +605,21 @@ export function addRides(scene,campus,extras) {
     const delta=(target*v.speed<0 || Math.abs(target)<Math.abs(v.speed)?braking:acceleration)*dt;
     v.speed+=clamp(target-v.speed,-delta,delta);
     // Keep full-lock turns inside the loop's 15 m bends even on boost.
-    const rate=v.heavy?Math.min(.82,Math.abs(v.speed)/(v.length>8?11:8.75)):
+    const gateTurn=!v.race&&Math.abs(v.x)<2&&Math.abs(v.z-4.94)<2.6&&Math.abs(v.speed)<1;
+    const lotTurn=!v.race&&v.x>=-73&&v.x<=-19&&v.z>=5&&v.z<49&&Math.abs(v.speed)<1;
+    if(gateTurn && turn && !throttle){
+      // Ease a long vehicle into the turning space without crossing a post or a person.
+      const x=v.x+clamp(-v.x,-dt*2,dt*2),z=v.z+clamp(4.94-v.z,-dt*2,dt*2);
+      if(free(v,x,z,v.box.w,v.box.d)){v.x=x;v.z=z}
+    }
+    const rate=gateTurn||lotTurn?1.25:v.heavy?Math.min(.82,Math.abs(v.speed)/(v.length>8?11:8.75)):
       Math.max(bike?1.92:1.48,Math.abs(v.speed)/11.5);
     const steering=turn*rate*(v.speed<-.12?-1:1);
-    const yaw=v.yaw-steering*dt;
+    let yaw=v.yaw-steering*dt;
+    if(!turn&&!v.race&&!v.boat&&Math.abs(v.x)<1.7&&v.z<7&&v.z>-26){
+      const straight=Math.round(yaw/Math.PI)*Math.PI;
+      if(Math.abs(straight-yaw)<.22)yaw+=clamp(straight-yaw,-dt*2,dt*2);
+    }
     const {w,d}=extents(v,yaw);
     const position=pivot(v,w,d);
     if(position) {
@@ -643,6 +666,7 @@ export function addRides(scene,campus,extras) {
     place(v);
   }
   function beside(v) {
+    if(v.boat)return berth(boats.find(b=>b.id===v.id));
     if(!v)return null;
     // Prefer a door-side exit. At a kerb or next to the parked vehicle,
     // test the opposite side and then both ends before placing the walker.
@@ -664,12 +688,17 @@ export function addRides(scene,campus,extras) {
     active.speed=0;active.boosting=false;
     active.owner=null;
     occupant(active,null);
+    if(active.boat){
+      const home=boats.find(b=>b.id===active.id);
+      Object.assign(active,{x:home.x,z:home.z,yaw:home.yaw});place(active);
+    }
     active=null;
     return location;
   }
   function pickup(id){
     const v=vehicles.find(v=>v.id===id || v.type===id);
     if(!v)return null;
+    if(v.boat)return berth(boats.find(b=>b.id===v.id));
     const spawn=fleet.find(f=>f.id===v.id);
     if(!v.heavy && Math.hypot(v.x-spawn.x,v.z-spawn.z)<.01 && Math.abs(v.yaw-spawn.yaw)<.01){
       const side=spawn.z>6?-1:1;
@@ -688,6 +717,7 @@ export function addRides(scene,campus,extras) {
     if(!active)return null;
     const car=active.type==='Car',far=active.heavy?active.length*.5+6.1:car?6.3:4.45;
     const s=Math.sin(yaw),c=Math.cos(yaw);
+    if(active.boat)return {x:active.x+s*8,z:active.z+c*8,yaw,y:4,pitch:-.31};
     let range=far;
     for(let i=1;i<=32;i++){
       const d=far*i/32;
@@ -745,7 +775,7 @@ export function addRides(scene,campus,extras) {
       // when a remote player brakes and turns between network updates.
       if(t<1){
         const {w,d}=extents(v,v.yaw+turn*t);
-        if(!canDrive(v.x+dx*t,v.z+dz*t,w,d))t=1;
+        if(!(v.boat?seaFit:canDrive)(v.x+dx*t,v.z+dz*t,w,d))t=1;
       }
       v.x+=dx*t;v.z+=dz*t;v.yaw+=turn*t;
       v.distance+=Math.sign(v.speed)*distance*t;
@@ -768,6 +798,13 @@ export function addRides(scene,campus,extras) {
     const dt=clamp((ms-lastFrame)/1000,.001,.1);lastFrame=ms;
     let dirty=false;
     function spring(v){
+      if(v.boat){
+        v.body.position.y=.06+.055*Math.sin(ms*.0016+v.x*.3);
+        v.body.rotation.z=.026*Math.sin(ms*.002+v.x);
+        v.body.userData.wake.material.opacity=Math.min(.42,Math.max(0,v.speed)*.04);
+        if(active===v||v.speed)dirty=true;
+        return;
+      }
       const body=v.body, bike=v.type==='Bike', speed=v.speed||0;
       const m=v.motion??={yaw:v.yaw,speed,lean:0,pitch:0};
       const dy=v.yaw-m.yaw;

@@ -1,4 +1,5 @@
-import {fleet} from './roads.js';
+import {seaFit} from './coast-plan.js';
+import {allRides as fleet} from './roads.js';
 import {canDrive} from './drive-zone.js';
 
 const models=new Map(fleet.map(v=>[v.id,v]));
@@ -20,7 +21,8 @@ export function validDrive(old,next,vehicles,people) {
   if(!v || !Number.isFinite(next.yaw) || Math.abs(next.speed||0)>v.boostSpeed+.05)return false;
   const {w,d}=extents(v,next.yaw);
   const {x,z}=next;
-  if(!canDrive(x,z,w,d))return false;
+  const fits=v.boat?seaFit:canDrive;
+  if(!fits(x,z,w,d))return false;
   const boxes=[];
   for(const other of vehicles){
     if(other.id===old.id)continue;
@@ -33,7 +35,7 @@ export function validDrive(old,next,vehicles,people) {
   for(let j=1;j<=n;j++){
     const a=old.x+(x-old.x)*j/n,b=old.z+(z-old.z)*j/n;
     const width=j===n?w:v.width,depth=j===n?d:v.width;
-    if(j<n && !canDrive(a,b,width,depth))return false;
+    if(j<n && !fits(a,b,width,depth))return false;
     for(const o of boxes)if(Math.abs(o.x-a)<(o.w+width)/2+.055 && Math.abs(o.z-b)<(o.d+depth)/2+.055)return false;
     for(const p of people)if(blocksPerson(p,a,b,width,depth,old))return false;
   }

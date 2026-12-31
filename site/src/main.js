@@ -132,7 +132,7 @@ function leaveRide(){
   const v=world.rides.active;
   const position=world.rides.exit();
   if(!position){notify('Move a little farther away to park.');return false}
-  player.spawn(position.x,position.z,roadHeight,position.yaw,-.16);
+  player.spawn(position.x,position.z,position.floor??roadHeight,position.yaw,-.16);
   world.network.park(v);
   app.classList.remove('riding');
   changing=true;anchor=null;
@@ -323,7 +323,7 @@ function tick(){
     update(tea,player.sipping?'Drinking…':player.chaya?(touch?'Drink':'Q   Drink chaya'):(touch?'Get chaya':'E   Get chaya'));
   }
   setHidden(get('ride'),races.competing || !vehicle || !!world.overview);
-  if(vehicle)update(get('ride'),(touch?'':'R   ')+(world.rides.active?'Park':'Ride '+vehicle.label));
+  if(vehicle)update(get('ride'),(touch?'':'R   ')+(world.rides.active?(vehicle.boat?'Dock':'Park'):'Ride '+vehicle.label));
   const onStage=area===19;
   setHidden(get('stage'),races.competing || world.overview || (!onStage && area!==7));
   update(get('stage'),(touch?'':'X   ')+(onStage?'Audience':'On stage'));

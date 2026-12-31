@@ -32,15 +32,17 @@ export const fleet=[
     x:-13.1,z:-35.8,yaw:-halfPi,width:2.416,length:7.03,height:2.68,...speeds(28,42)},
 ];
 // West of the pond, inside the loop. Leave a central drive for the buses.
-export const parking={left:-73,right:-19,front:10,back:47,x:-46,z:22};
+export const parking={left:-73,right:-19,front:9.25,back:49,x:-46,z:22};
 export function inParking(x,z){
-  return x>=parking.left&&x<=parking.right&&z>=parking.front&&z<=parking.back;
+  return x>=parking.left&&x<=parking.right+4&&z>=parking.front&&z<=parking.back;
 }
 for(const [i,v] of fleet.entries()){
-  v.x=i<8?[-68,-64,-60,-56,-36,-32,-28,-24][i]:-67+5.25*(i-8);
+  v.x=i<8?[-68,-64,-60,-56,-36,-32,-28,-24][i]:[-70,-65.6,-61.2,-56.8,-52.4,-39.6,-35.2,-30.8,-26.4][i-8];
   v.z=i<8?16:39;
   v.yaw=i<8?Math.PI:0;
 }
+import {boats} from './coast-plan.js';
+export const allRides=[...fleet,...boats];
 export const roadHeight=.04;
 // The centre line is exactly 15 m from a rectangle. Reduce road width at
 // the original campus frontage to clear the gate, pond and masjid compound.

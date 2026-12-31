@@ -28,7 +28,7 @@ export const moveScript=`
 local state=redis.call('hget',KEYS[1],'world')
 if not state then return {0,{}} end
 local world=cjson.decode(string.sub(state,37))
-if world.parkingVersion~=1 or (world.race.race and world.race.race~=cjson.null) or world.fleetAt<tonumber(ARGV[1]) then return {0,redis.call('hgetall',KEYS[1])} end
+if world.parkingVersion~=2 or (world.race.race and world.race.race~=cjson.null) or world.fleetAt<tonumber(ARGV[1]) then return {0,redis.call('hgetall',KEYS[1])} end
 local now=tonumber(ARGV[2])
 local out={}
 for _,move in ipairs(cjson.decode(ARGV[4])) do

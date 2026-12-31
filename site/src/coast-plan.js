@@ -1,0 +1,51 @@
+// Shared coastline coordinates in metres. Keep the original race circuit intact.
+export const boats=[-1,1].map((side,i)=>({
+ id:'launch'+i,type:'Boat',boat:true,label:i?'Coral launch':'Lagoon launch',
+ x:side*3.45,z:190,yaw:Math.PI,width:2.18,length:5.1,height:1.7,
+ maxSpeed:11,boostSpeed:16,paint:i?0xe65d37:0x037d8b
+}));
+export function berth(v){
+ return {x:Math.sign(v.x)*1.23,z:190,yaw:-Math.sign(v.x)*Math.PI/2,pitch:-.25,floor:.36};
+}
+export function seaFit(x,z,w,d){
+ return Math.abs(x)+w/2<84 && z-d/2>181 && z+d/2<267 &&
+   (z-d/2>195 || Math.abs(x)-w/2>1.91);
+}
+export function coastWalk(x,z){
+ return (z>=54&&z<=179&&Math.abs(x)<154) || (z>=179&&z<=194.7&&Math.abs(x)<1.65);
+}
+// Two sweeping S bends and two 28 m radius hairpins link the seafront to campus.
+const left=[[-60,54],[-60,75]];
+function arc(cx,cz,r,start,end,n){
+ for(let i=1;i<=n;i++){
+   const angle=start+(end-start)*i/n;
+   left.push([cx+r*Math.cos(angle),cz+r*Math.sin(angle)]);
+ }
+}
+arc(-81,75,21,0,Math.PI/2,22);
+left.push([-115,96]);
+arc(-115,124,28,-Math.PI/2,-Math.PI*1.5,44);
+export const boulevard=[...left,...left.slice().reverse().map(([x,z])=>[-x,z])];
+export function coastRoad(x,z){
+ if(z<49||z>164)return false;
+ const a=Math.abs(x);
+ if(a<=60&&z<=73)return true;
+ if(Math.abs(x-18)<=12&&z<=152)return true;
+ if(z<=75)return Math.abs(a-60)<=12;
+ if(z>=140&&a<=115)return true;
+ if(a>=115)return Math.abs(Math.hypot(a-115,z-124)-28)<=12;
+ if(a>=81)return Math.abs(z-96)<=12;
+ return z<=108&&Math.abs(Math.hypot(a-81,z-75)-21)<=12;
+}
+export const coastStops=[
+ {id:51,name:'Coast Market',x:-20,z:139.6,yaw:0,hint:'Walk through the striped entrance to explore the fruit market.'},
+ {id:52,name:'Sunset Beach',x:10,z:172,yaw:Math.PI,hint:'Follow the sand to the wooden pier. Cars stay on the coast road.'},
+ {id:53,name:'Boat pier',x:0,z:184,yaw:Math.PI,hint:'Stand beside a boat and tap Ride or press R. Park returns you to the pier.'}
+];
+export function coastLocation(x,z){
+ if(z>179)return 53;
+ if(z>164)return 52;
+ if(z>121&&z<140&&x>-36&&x<-6)return 51;
+ if(z>=60)return 56;
+}
+

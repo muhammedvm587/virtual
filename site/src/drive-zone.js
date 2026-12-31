@@ -1,3 +1,4 @@
+import {coastRoad} from './coast-plan.js';
 import {parking,serviceBays} from './roads.js';
 // The client and multiplayer server use the same ground plan. Coordinates
 // are metres in the game, with the main entrance at (0,0) facing -Z.
@@ -90,11 +91,18 @@ export function canDrive(x,z,w=0,d=0){
   if(!Number.isFinite(x)||!Number.isFinite(z)||!Number.isFinite(w)||!Number.isFinite(d)||w<0||d<0)return false;
   const a=w/2+.05,b=d/2+.05;
   const left=x-a,right=x+a,far=z-b,near=z+b;
-  // The open apron connects directly to the existing northern road.
-  if(left>=parking.left&&right<=parking.right&&near<=parking.back&&far>=2.61){
+  // Combine apron and asphalt at both ends before testing the footprint.
+  if(left>=parking.left && right<=parking.right && far>=2.6 && (near<=parking.back || (left>=-51 && right<=-41 && near<=73))){
     if(serviceBays.some(([,u,v,width,depth])=>Math.abs(x-u)<a+width/2&&Math.abs(z-v)<b+depth/2))return false;
-    return !(Math.abs(Math.abs(x+46)-2.35)<a+.07&&Math.abs(z-46.7)<b+.07);
+    return !(Math.abs(Math.abs(x+33)-2.35)<a+.07&&Math.abs(z-46.7)<b+.07);
   }
+  if(near>=54){
+    for(const px of [left,x,right])for(const pz of [far,z,near])
+      if(!onRoad(px,pz)&&!coastRoad(px,pz))return false;
+    return true;
+  }
+  // Allow long vehicles to span the road and gate apron together.
+  if(left>=-7 && right<=7 && near<=9.4 && far>=.48)return true;
   if(far>=2.6 || left < -45.6 || right > 50.6 || far>0 && (left < -2.94 || right > 2.94)){
     // On a bend the middle of the inside edge can leave the road even
     // while all four corners are on asphalt. Check the closest point to

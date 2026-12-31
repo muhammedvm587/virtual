@@ -1,3 +1,5 @@
+import {createCoast} from './coast.js';
+import {coastStops} from './coast-plan.js';
 import {addGardens} from './gardens.js';
 import {gardens} from './roads.js';
 import * as THREE from 'three';
@@ -376,6 +378,8 @@ export async function createWorld(canvas,progress,notify){
   addConferenceHall(scene,venue.extras,seats);
   await yieldFrame();
   progress(85,'Building seats');await yieldFrame();
+  const coast=createCoast(scene,venue.extras,seats);
+  coast(0,-100,0);
   addGardens(scene,venue.extras,seats);
   const showGuests=addAudience(scene,seats,venue.extras,labels.register,compact);
   const updateCrowd=crowdLevels(scene);
@@ -425,10 +429,10 @@ export async function createWorld(canvas,progress,notify){
     dirty=true;
   }
   const screen=broadcast(scene,venue,()=>{dirty=true},notify);
-  let scale=mobileDetail?.74:compact?.88:1, baseRatio=1, sampleStart=0, samples=0, previous=0, fastWindows=0;
+  let scale=mobileDetail?.68:compact?.8:1, baseRatio=1, sampleStart=0, samples=0, previous=0, fastWindows=0;
   function adapt(time,playing){
     // Measure animation callbacks, not optional draws while standing still.
-    if(playing && previous && time-previous>750 && scale>.58){scale=.58;renderer.setPixelRatio(baseRatio*scale);dirty=true}
+    if(playing && previous && time-previous>750 && scale>.48){scale=.48;renderer.setPixelRatio(baseRatio*scale);dirty=true}
     if(!playing || overview || !previous || time-previous>750){
       previous=playing&&!overview?time:0;
       sampleStart=time;samples=fastWindows=0;return;
@@ -440,7 +444,7 @@ export async function createWorld(canvas,progress,notify){
     const fps=samples*1000/span;
     sampleStart=time;samples=0;
     fastWindows=fps>48?fastWindows+1:0;
-    const next=fps<34?Math.max(.58,scale-.21):fastWindows>=3?Math.min(1,scale+.21):scale;
+    const next=fps<34?Math.max(.48,scale-.2):fastWindows>=3?Math.min(1,scale+.21):scale;
     if(Math.abs(next-scale)<.001)return;
     scale=next;fastWindows=0;
     renderer.setPixelRatio(baseRatio*scale);
@@ -469,6 +473,8 @@ export async function createWorld(canvas,progress,notify){
     7:{x:-3.55,z:-51,yaw:Math.PI/2,pitch:.096},
     19:{x:-18.84,z:-51,yaw:-Math.PI/2,pitch:-.084,floor:1.12},
     22:{x:24.42,z:-81.77,yaw:-.156,pitch:-.123,floor:.90}};
+  custom[56]={x:-60,z:69,yaw:Math.PI,pitch:-.12,floor:.04};
+  for(const stop of coastStops)custom[stop.id]={...stop,pitch:-.12,floor:stop.id===53?.36:0};
   for(const g of gardens)custom[g.id]={x:g.x,z:g.z+2,floor:0,yaw:0,pitch:-.12};
   for(const spot of spots)custom[spot.id]=spot;
   for(const [id,v] of pickups){
@@ -545,12 +551,18 @@ export async function createWorld(canvas,progress,notify){
     } else if(actor)actor.visible=false;
     event.update(cover?0:player.x,cover?10:player.z);
     labels.layer.visible=false;
-    pondView.prepare(camera,time,climate,cover || overview || rides.active || scale<.85);
+    pondView.prepare(camera,time,climate,cover || overview || rides.active || compact||scale<.85);
     network.own(actor);
     labels.draw(camera,!cover && !overview);
     const density=scene.fog.density;
     if(camera===plan)scene.fog.density=.00125;
     screen.project(camera);
+    // Skip distant vehicles before traversing their wheels and trim.
+    for(const v of rides.vehicles){
+      const range=v.boat?90:v.heavy?94:68;
+      v.body.visible=!compact||overview||cover||v===rides.active||
+        (v.x-camera.position.x)**2+(v.z-camera.position.z)**2<range*range;
+    }
     updateCrowd(camera);
     renderer.render(scene,camera);
     if(pending.length<2){
@@ -603,6 +615,7 @@ export async function createWorld(canvas,progress,notify){
         eye.updateProjectionMatrix();changed=true;
       }
     }
+    if(coast(time,player.z,climate.darkness))changed=true;
     const status=screen.update(player.x,player.z,playing && !overview);
     if(changed || dirty || (status.render && time-lastVideo>33) || (playing && pondView.ripple(time))){
       if(!gpuReady()){dirty=true;return status}

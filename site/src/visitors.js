@@ -9,7 +9,7 @@ export const groups=[
   [['student',9.42,.014,-66.36,1.08],['student',10.17,.014,-65.34,-2.1]],
   [['shaikh',16.74,0,-55.89,1.44],['visitor',16.38,0,-56.72,-.3]]
 ];
-const paths=[[-1.86,0],[0,-3.65],[3.8,0],[0,5.8],[4.3,0],[5.3,0],[0,5.9]];
+const paths=[[-1.86,0],[0,-3.65],[2.3,0],[0,5.8],[4.3,0],[5.3,0],[0,5.9]];
 const ease=u=>u*u*(3-2*u);
 const turn=(a,b,t)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*ease(t);
 export function visitors(ms){
